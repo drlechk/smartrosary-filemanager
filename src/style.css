@@ -9,12 +9,15 @@ body {
     system-ui,
     sans-serif;
 }
+[data-sr-theme="dark"] body:before {
+  background-image: url("/design/night.svg");
+}
 body:before {
   content: "";
   position: fixed;
   inset: auto 0 0;
   height: min(40vh, 32vw);
-  background: var(--sr-sky) center bottom/100% 100% no-repeat;
+  background: url("/design/sky.svg") center bottom/100% 100% no-repeat;
   opacity: 0.27;
   pointer-events: none;
   z-index: -1;

@@ -150,3 +150,18 @@ test("simulated landscape USB, chunked upload, readback, deletion and unplug", a
   await page.evaluate(() => Reflect.get(window, "unplug")());
   await expect(page.locator("#splashStatus")).toContainText("getrennt");
 });
+
+test("both themes resolve the background from the deployed site", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const name of ["sky", "night"]) {
+    const src = await page.evaluate(() =>
+      getComputedStyle(document.body, "::before").backgroundImage.slice(5, -2),
+    );
+    expect(src).toContain("/design/" + name + ".svg");
+    const response = await page.request.get(src);
+    expect(response.headers()["content-type"]).toContain("image/svg+xml");
+    await page.locator("#splashTools button").click();
+  }
+});
