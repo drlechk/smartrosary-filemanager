@@ -11,18 +11,26 @@ npm ci
 npm run dev
 ```
 
-[File Manager in Chrome öffnen](http://127.0.0.1:5187/). **Demo ohne Gerät öffnen** simuliert die SD-Karte im Arbeitsspeicher. Beim Trennen gehen die Demoänderungen verloren. Für die Mediathek und die Hörproben wird Internet benötigt. Die öffentlichen Kataloge und Medien werden erst nach dem Verbinden oder dem Start der Demo geladen.
+[File Manager in Chrome öffnen](http://127.0.0.1:5187/). **Demo ohne Gerät öffnen** simuliert beide Speicher im Arbeitsspeicher. Beim Trennen gehen die Demoänderungen verloren. Für die Mediathek und die Hörproben wird Internet benötigt. Die öffentlichen Kataloge und Medien werden erst nach dem Verbinden oder dem Start der Demo geladen.
 
 ## Gerät verwenden
 
 1. Die aktuelle Firmware aus dem lokalen Branch **SD-Karte** für die passende Ausrichtung aufspielen. Den seriellen Monitor und Rosary Lab vom Port trennen. Die Karte gegebenenfalls direkt am Gerät einrichten. Formatieren löscht die ganze Karte.
 2. Mit einem USB-C-Datenkabel verbinden. **Über USB verbinden** wählen und den passenden USB-JTAG/Serial- bzw. USB-Modem-Port freigeben. Bei mehreren Geräten hilft der Vergleich vor und nach dem Einstecken.
-3. Der File Manager liest den Bestand der SD-Karte ein. Das Gerätebild zeigt das erkannte Display mit dem Startmotiv. Bei älterer SD-Firmware stehen nur Auflisten und Auswahl bereit.
+3. Der File Manager liest beide Medienbereiche ein. Ohne Karte öffnet sich bei aktueller SD-Firmware der interne Speicher. Das Gerätebild zeigt das erkannte Display mit dem Startmotiv. Bei älterer SD-Firmware stehen nur Auflisten und Auswahl bereit.
 4. Über **Mediathek** eine Vorschau öffnen oder mit **+** mehrere Dateien auswählen und **Übertragen** drücken. Vorhandene Dateien bleiben erhalten. Bei einem Abbruch bleiben bereits bestätigte Dateien installiert. Die aktuelle Datei erneut auswählen. Während des Speicherns Strom und Karte verbunden lassen.
 5. Unter **Auf der Karte** eine Datei öffnen, aktivieren, als Rosary-Datei sichern oder einzeln löschen. Das Löschen erfordert eine Bestätigung. Bilder und Hörproben sind Katalogvorschauen anhand der Kennung. **Sichern** liest die tatsächlichen Kartendaten samt Prüfsumme. Die aktive Stimme und das Bild lassen sich wieder auf den internen Standard zurückstellen.
 6. Bei einem Kartenwechsel neu verbinden. **Trennen** gibt die Schnittstelle für PlatformIO frei.
 
-Das Werkzeug verwaltet ausschließlich Sprachpakete, Klangthemen und Bilder des passenden Formats in /Rosary. Es bietet keinen Zugriff auf andere Dateien, interne Flash-Partitionen oder eine Kartenformatierung. Der USB-Befehlssatz ist in der Firmware in docs/ble-ui-control.md dokumentiert.
+## Speicher und Gerätestatus
+
+Die Statusleiste zeigt Akkustand, Stromversorgung, Gerätedatum, Uhrzeit (MEZ/MESZ), Stummzustand und die Lautstärken für Sprache und Hinweise. Beim Verbinden wird eine Abweichung von mehr als zwei Sekunden zur Computerzeit automatisch korrigiert und die Gerätezeit erneut gelesen. **Uhr stellen** synchronisiert auch manuell. Statusabfragen laufen alle fünf Sekunden und pausieren während Übertragungen.
+
+Unter **SD-Karte** ein installiertes Bild öffnen und **Als Hintergrund verwenden** wählen. Das Bild hat Vorrang vor den internen Gebetsbildern. **Internen Hintergrund verwenden** gibt die bisherige Zuordnung wieder frei. Unter **Interner Speicher** kannst du ein internes Bild auswählen, hinzufügen, sichern oder nach Bestätigung löschen. Die Auswahl folgt der Gebetszuordnung des Geräts. Das letzte interne Bild bleibt als Reserve erhalten. Die Sicherung eines internen Bilds liefert die LVGL-Datei ohne SD-Prüfsumme.
+
+**Interner Speicher → Audiopartition** zeigt die Dateien im gemounteten Audio-Dateisystem. Wähle eine Stimme und ein bis drei Klangthemen aus dem Installer-Katalog. **Paket überprüfen** zeigt die Auswahl zur Bestätigung. Der Austausch überschreibt alle internen Sprach- und Tondaten. Das Gerät startet über den USB-Bootloader neu. Bitte vorab andere Übertragungen beenden, während des Schreibens das Kabel angeschlossen lassen und anschließend neu verbinden. Eine Unterbrechung kann eine erneute Audioinstallation über den Installer erfordern. Die Auswahl einer SD-Stimme bleibt erhalten.
+
+Der File Manager prüft die Paket-Prüfsummen, den ESP32-S3 und die Partitionstabelle beider unterstützter 16-MB-Modelle. Nur das Abbild für audio-rosary wird geschrieben und danach vollständig zurückgelesen und verglichen. Bei einem anderen Layout stoppt die Übertragung vor dem Schreiben. Der Dateidienst beschränkt sich auf Medien. Er bietet keinen Zugriff auf persönliche Anliegen, Verlauf und Einstellungen oder eine Kartenformatierung. Der USB-Befehlssatz ist in der Firmware in docs/ble-ui-control.md dokumentiert.
 
 ## Prüfung
 
@@ -32,11 +40,11 @@ npm test
 npm run e2e
 ```
 
-Die Browserprüfungen benötigen Google Chrome. Sie simulieren Web Serial und verwenden einen getrennten Testkatalog. Ein Test mit echter Karte und beiden Geräteausrichtungen steht vor einer Veröffentlichung noch aus.
+Die Browserprüfungen benötigen Google Chrome. Sie simulieren Web Serial und verwenden einen getrennten Testkatalog. Für die Hardwareabnahme stehen beide Geräteausrichtungen, SD-Wechsel, RTC und ein echter Audiotausch noch aus.
 
 ## Herkunft
 
-Smart Rosary und Mitwirkende. Logo, Gehäuserahmen, Landschaften, Schriften, Startbild und Medienformat stammen aus dem Dashboard und der Firmware des Projekts. Die RGB565-Dateien sind die Originale für beide Displaygrößen. Für Manrope gilt die beigefügte [Schriftlizenz](public/design/Manrope-LICENSE.txt). Dieses Projekt ist für lokale Tests und GitHub Pages eingerichtet.
+Smart Rosary und Mitwirkende. Logo, Gehäuserahmen, Landschaften, Schriften, Startbild und Medienformat stammen aus dem Dashboard und der Firmware des Projekts. Das [LittleFS-Modul](public/littlefs/LICENSE.md) stammt aus dem Smart Rosary Web-Installer und passt Klangthemen im Browser an. Die RGB565-Dateien sind die Originale für beide Displaygrößen. Für Manrope gilt die beigefügte [Schriftlizenz](public/design/Manrope-LICENSE.txt). Dieses Projekt ist für lokale Tests und GitHub Pages eingerichtet.
 
 ## Ansichten im Demomodus
 

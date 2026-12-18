@@ -145,7 +145,7 @@ function App() {
                 <progress max={100} value={progress} />
                 <div role="status">
                   {progress > 0
-                    ? "SD-Karte wird eingelesen"
+                    ? "Speicher wird eingelesen"
                     : "Warte auf USB-Verbindung"}{" "}
                   · {progress} %
                 </div>

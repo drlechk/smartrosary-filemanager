@@ -824,3 +824,153 @@ audio {
     margin-bottom: 12px;
   }
 }
+
+.deviceBar,
+.deviceBar span,
+.audioPanel li,
+.toneChoice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.deviceBar {
+  width: min(1360px, 93%);
+  margin: 0 auto;
+  flex-wrap: wrap;
+  gap: 12px 0;
+  padding-top: 20px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.deviceBar svg {
+  width: 18px;
+  height: 18px;
+  color: var(--sr-blue);
+}
+.deviceBar span {
+  padding: 0 16px;
+}
+.deviceBar span:first-child {
+  padding-left: 0;
+}
+.deviceBar span + span {
+  border-left: 1px solid var(--sr-line);
+}
+.deviceBar button {
+  margin-left: auto;
+  font-size: 13px;
+  min-height: 34px;
+  padding: 7px 14px;
+}
+.deviceBar small {
+  max-width: 70%;
+  color: var(--sr-muted);
+}
+nav[aria-label="Speicher"] {
+  border-bottom: 1px solid var(--sr-line);
+  padding-bottom: 12px;
+}
+aside {
+  gap: 16px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.caption code {
+  display: block;
+  color: var(--sr-muted);
+  font-size: 11px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.audioPanel details,
+.toneChoice > div {
+  background: var(--sr-card);
+  padding: 16px;
+  border: 1px solid var(--sr-line);
+  border-radius: 16px;
+}
+.audioPanel summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.audioPanel ul {
+  max-height: 230px;
+  overflow: auto;
+  list-style: none;
+  padding: 0 10px 0 0;
+  margin-bottom: 0;
+}
+.audioPanel li {
+  justify-content: space-between;
+  border-top: 1px solid var(--sr-line);
+  padding: 8px 0;
+  font-size: 13px;
+}
+.audioPanel code {
+  overflow-wrap: anywhere;
+}
+.audioPanel li span {
+  white-space: nowrap;
+  color: var(--sr-muted);
+}
+.audioPanel h2 {
+  margin-top: 24px;
+}
+.audioPanel fieldset {
+  padding: 0;
+  border: 0;
+  margin: 20px 0;
+  min-width: 0;
+}
+.audioPanel select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+.toneChoice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+.toneChoice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--sr-blue);
+}
+.toneChoice label {
+  cursor: pointer;
+  font-weight: 650;
+}
+.toneChoice audio {
+  height: 36px;
+  margin: 12px 0 0;
+}
+@media (max-width: 900px) {
+  .deviceBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    font-size: 12px;
+    gap: 10px;
+  }
+  .deviceBar span {
+    padding: 0;
+  }
+  .deviceBar span + span {
+    border: 0;
+  }
+  .deviceBar button {
+    margin-left: 0;
+    justify-content: center;
+  }
+  .deviceBar small {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+  nav[aria-label="Speicher"],
+  nav:has(button:nth-child(2):last-child) {
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+  }
+}

@@ -2,15 +2,25 @@ import { Wire, inspect, type Inventory } from "./serial";
 import { encode, key, type Item } from "./media";
 import { checked, slug } from "./packing";
 
+import { demoFlash, inspectFlash, pictureId, type Flash } from "./internal";
 type Progress = (n: number) => void;
 const pause = () => new Promise((r) => setTimeout(r, 90));
 export class Device {
   private demoFiles = new Map<string, Uint8Array<ArrayBuffer>>();
+  flash?: Flash;
+  private stored = new Map<string, Uint8Array<ArrayBuffer>>();
   private snapshot?: Inventory;
   constructor(readonly wire?: Wire) {}
   async load(progress: Progress) {
-    if (this.wire) this.snapshot = await inspect(this.wire, progress);
-    else {
+    if (this.wire) {
+      this.snapshot = await inspect(this.wire, (n) =>
+        progress(Math.round(n * 0.82)),
+      );
+      const token = this.snapshot.flashToken;
+      if (token !== undefined)
+        this.flash = await inspectFlash(this.wire, token);
+      progress(100);
+    } else {
       for (const n of [10, 40, 75, 100]) {
         progress(n);
         await pause();
@@ -20,6 +30,8 @@ export class Device {
           new URLSearchParams(location.search).get("demo") === "landscape"
             ? 448
             : 368,
+        ready: true,
+        flashToken: 2,
         token: 1,
         bytes: 15931539456,
         free: 15924824064,
@@ -51,23 +63,55 @@ export class Device {
         warning: "",
       };
     }
+    if (!this.wire) this.flash ??= demoFlash();
     return structuredClone(this.snapshot);
   }
   async close() {
     await this.wire?.close();
   }
-  private file(args: string) {
+  private file(args: string, internal = false) {
+    if (internal && this.wire && this.snapshot?.flashToken !== undefined)
+      return this.wire.file(this.snapshot.flashToken, "flash " + args);
+    if (internal) throw Error("Interner Speicher nicht verfügbar.");
     if (this.snapshot?.token === undefined || !this.wire)
       throw Error("USB-Dateitransfer benötigt die neue SD-Firmware.");
     return this.wire.file(this.snapshot.token, args);
   }
-  async select(item: Item, reset = false) {
+  find(id: string) {
+    const row = this.flash?.pictures.files.find((f) => pictureId(f) === id);
+    if (!row) throw Error("Bild nicht gefunden.");
+    return row;
+  }
+  async select(item: Item, reset = false, internal = false) {
+    if (internal) {
+      const row = this.find(item.id);
+      if (this.wire) await this.file("select " + row.handle, true);
+      else {
+        this.snapshot!.active.picture = "";
+        this.flash!.pictures.files.forEach((f) => (f.selected = f === row));
+      }
+      return;
+    }
     const id = reset ? "" : slug(item.id);
     if (!this.wire) this.snapshot!.active[item.kind] = id;
     else if (item.kind === "tone") await this.file("tone tone " + id);
     else await this.wire.json("sd.select", { kind: item.kind, id });
   }
-  async remove(item: Item) {
+  async remove(item: Item, internal = false) {
+    if (internal) {
+      const row = this.find(item.id);
+      const pics = this.flash!.pictures;
+      if (pics.files.length <= 1)
+        throw Error("Das letzte interne Bild bleibt als Reserve erhalten.");
+      if (this.wire) await this.file("delete " + row.handle, true);
+      else {
+        pics.files = pics.files.filter((f) => f !== row);
+        pics.used -= row.size;
+        this.stored.delete(item.id);
+        if (row.selected) pics.files[0].selected = true;
+      }
+      return;
+    }
     if (this.wire) await this.file("delete " + item.kind + " " + slug(item.id));
     else {
       const s = this.snapshot!;
@@ -86,29 +130,60 @@ export class Device {
       this.demoFiles.delete(key(item));
     }
   }
-  async put(item: Item, signal: AbortSignal, progress: Progress) {
+  async put(
+    item: Item,
+    signal: AbortSignal,
+    progress: Progress,
+    internal = false,
+  ) {
     const s = this.snapshot!;
-    if (s.ids[item.kind].includes(item.id)) throw Error("Schon auf der Karte.");
+    if (internal && item.kind !== "picture")
+      throw Error("Nur Bilder sind einzeln übertragbar.");
+    if (
+      internal
+        ? this.flash!.pictures.files.some((f) => pictureId(f) === item.id)
+        : s.ids[item.kind].includes(item.id)
+    )
+      throw Error("Bereits vorhanden.");
     const bytes = await encode(item, s.width, signal, (n) =>
       progress(n * 0.25),
     );
     signal.throwIfAborted();
     if (!this.wire) {
+      if (internal) {
+        const p = this.flash!.pictures;
+        p.files.push({
+          key: item.id,
+          name: "/" + item.id + ".bin",
+          size: bytes.length - 4,
+          handle: item.id,
+          selected: false,
+        });
+        p.used += bytes.length - 4;
+        this.stored.set(item.id, bytes);
+        progress(1);
+        return;
+      }
       s.free = (s.free ?? 0) - bytes.length;
       this.demoFiles.set(key(item), bytes);
       s.ids[item.kind].push(item.id);
       progress(1);
       return;
     }
-    const res = await this.file(
-      "begin " + item.kind + " " + slug(item.id) + " " + bytes.length,
+    const file = (cmd: string) => this.file(cmd, internal);
+    const res = await file(
+      "begin " +
+        (internal ? "" : item.kind + " ") +
+        slug(item.id) +
+        " " +
+        bytes.length,
     );
     if (res.size !== bytes.length) throw Error("Dateigröße stimmt nicht.");
     try {
       for (let offset = 0; offset < bytes.length;) {
         signal.throwIfAborted();
         const part = bytes.subarray(offset, offset + 2304);
-        const reply = await this.file(
+        const reply = await file(
           "data " + offset + " " + btoa(String.fromCharCode(...part)),
         );
         offset += part.length;
@@ -116,20 +191,31 @@ export class Device {
         progress(0.25 + (0.73 * offset) / bytes.length);
       }
       signal.throwIfAborted();
-      await this.file("save");
+      await file("save");
       progress(1);
     } catch (e) {
-      await this.file("abort").catch(() => {});
+      await file("abort").catch(() => {});
       throw e;
     }
   }
-  async get(item: Item, signal: AbortSignal, progress: Progress) {
+  async get(
+    item: Item,
+    signal: AbortSignal,
+    progress: Progress,
+    internal = false,
+  ) {
+    const file = (cmd: string) => this.file(cmd, internal);
     if (!this.wire)
       return (
-        this.demoFiles.get(key(item)) ??
+        (internal ? this.stored.get(item.id) : this.demoFiles.get(key(item))) ??
         encode(item, this.snapshot!.width, signal, progress)
       );
-    const { size } = await this.file("read " + item.kind + " " + slug(item.id));
+    const { size } = await file(
+      "read " +
+        (internal
+          ? this.find(item.id).handle
+          : item.kind + " " + slug(item.id)),
+    );
     if (
       typeof size !== "number" ||
       !Number.isInteger(size) ||
@@ -141,7 +227,7 @@ export class Device {
     try {
       for (let offset = 0; offset < size;) {
         signal.throwIfAborted();
-        const { data } = await this.file("get " + offset);
+        const { data } = await file("get " + offset);
         if (typeof data !== "string") throw Error("Leere Antwort.");
         const part = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
         if (part.length !== Math.min(768, size - offset))
@@ -155,7 +241,7 @@ export class Device {
         throw Error("Prüfsumme falsch.");
       return bytes;
     } catch (e) {
-      await this.file("abort").catch(() => {});
+      await file("abort").catch(() => {});
       throw e;
     }
   }

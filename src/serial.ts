@@ -1,7 +1,8 @@
 import { z } from "zod";
 type Packet = Record<string, unknown>;
 const errors: Record<string, string> = {
-  full: "Zu wenig Platz auf der SD-Karte.",
+  last_wallpaper: "Das letzte interne Bild bleibt als Reserve erhalten.",
+  full: "Zu wenig freier Speicher.",
   device_busy: "Schließe den SD-Dialog auf dem Gerät.",
   card_changed: "Karte gewechselt. Bitte neu verbinden.",
   invalid_media: "Datei beschädigt oder nicht passend.",
@@ -9,9 +10,9 @@ const errors: Record<string, string> = {
   save_failed:
     "Speichern fehlgeschlagen. Prüfe den freien Speicher und die Karte.",
   expired: "Die Übertragung ist abgelaufen.",
-  io: "Fehler beim Zugriff auf die Karte.",
+  io: "Speicherzugriff fehlgeschlagen.",
   memory: "Arbeitsspeicher reicht nicht aus.",
-  missing: "Die Datei ist nicht mehr auf der Karte.",
+  missing: "Die Datei ist nicht mehr vorhanden.",
   limit: "Das Medienlimit ist erreicht.",
   invalid_command: "Diese Firmware unterstützt keine SD-Verwaltung.",
 };
@@ -86,7 +87,21 @@ export class Wire {
     this.writer.releaseLock();
     await this.port.close().catch(() => {});
   }
-  private request(
+  async releaseForFlash() {
+    if (this.closed) throw Error("USB-Verbindung getrennt.");
+    await this.close();
+    return this.port;
+  }
+  private queue = Promise.resolve();
+  private request(line: string, match: (p: Packet) => boolean, timeout = 5000) {
+    const next = this.queue.then(() => this.send(line, match, timeout));
+    this.queue = next.then(
+      () => {},
+      () => {},
+    );
+    return next;
+  }
+  private send(
     line: string,
     match: (p: Packet) => boolean,
     timeout = 5000,
@@ -135,7 +150,7 @@ export class Wire {
     return this.request(
       "@SR " + seq + " " + token + " " + args,
       (p) => p.usb === seq,
-      args === "save" ? 20000 : 6000,
+      args.endsWith("save") ? 20000 : 6000,
     );
   }
 }
@@ -159,6 +174,7 @@ const status = z.object({
   total: count.optional(),
   free: count.optional(),
   usbFiles: count.optional(),
+  flashToken: count.optional(),
 });
 export async function inspect(
   wire: Pick<Wire, "json">,
@@ -166,7 +182,7 @@ export async function inspect(
 ) {
   const read = async () => status.parse(await wire.json("sd.get"));
   const s = await read();
-  if (!s.ready)
+  if (!s.ready && s.flashToken === undefined)
     throw Error(
       "SD-Karte nicht bereit. Lege sie ein und richte sie am Rosary ein. Danach erneut verbinden.",
     );
@@ -195,11 +211,18 @@ export async function inspect(
     .filter((i) => s.tones & (1 << i))
     .map((n) => String(n).padStart(2, "0"));
   const final = await read();
-  if (final.version !== s.version || final.card !== s.card || !final.ready)
+  if (
+    final.version !== s.version ||
+    final.card !== s.card ||
+    final.ready !== s.ready ||
+    s.flashToken !== final.flashToken
+  )
     throw Error("Karte wurde beim Einlesen verändert. Bitte erneut verbinden.");
   progress(100);
   return {
     width: s.width,
+    ready: !!s.ready,
+    flashToken: s.flashToken,
     bytes: s.total ?? s.bytes,
     free: s.free,
     token: s.usbFiles === 1 ? s.card : undefined,

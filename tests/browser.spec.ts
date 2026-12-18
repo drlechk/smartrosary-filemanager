@@ -165,3 +165,115 @@ test("both themes resolve the background from the deployed site", async ({
     await page.locator("#splashTools button").click();
   }
 });
+test("USB without SD synchronizes the RTC, lists internal media and selects by handle", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let control: ReadableStreamDefaultController<Uint8Array>,
+      rtc = 0,
+      active = "aa";
+    const port = {
+      open: async () => {},
+      close: async () => {},
+      readable: new ReadableStream<Uint8Array>({
+        start(c) {
+          control = c;
+        },
+      }),
+      writable: new WritableStream({
+        write(chunk) {
+          const line = new TextDecoder().decode(chunk).trim();
+          let res: Record<string, unknown> = { ok: true };
+          if (line.startsWith("{")) {
+            const { cmd, epoch } = JSON.parse(line);
+            res.cmd = cmd;
+            if (cmd === "sd.get")
+              Object.assign(res, {
+                ready: 0,
+                version: 0,
+                width: 368,
+                flashToken: 12,
+                bytes: 0,
+                voice: "",
+                picture: "",
+                tones: 0,
+                voices: 0,
+                pictures: 0,
+                soundTheme: 0,
+                limited: 0,
+                error: 0,
+              });
+            else if (cmd === "device.status.get")
+              Object.assign(res, {
+                soc: 78,
+                rtc,
+                charging: true,
+                powered: true,
+                volume: 62,
+                feedbackVolume: 23,
+                muted: true,
+              });
+            else if (cmd === "device.time.set") rtc = epoch;
+            else throw Error("unexpected command");
+          } else {
+            const [prefix, seq, token, area, op, handle] = line.split(" ");
+            if (prefix !== "@SR" || token !== "12" || area !== "flash")
+              throw Error("wrong token");
+            res.usb = Number(seq);
+            if (op === "list")
+              Object.assign(res, {
+                total: 5242880,
+                used: 660000,
+                files: ["aa", "bb"].map((id, i) => ({
+                  handle: id,
+                  key: "m" + i,
+                  name: "/0" + i + "_m" + i + ".bin",
+                  size: 329732,
+                  selected: id === active,
+                })),
+              });
+            else if (op === "audio")
+              Object.assign(res, {
+                mounted: true,
+                files: [{ name: "010.mp3", size: 5000 }],
+              });
+            else if (op === "select") active = handle;
+            else throw Error("unexpected operation");
+          }
+          control.enqueue(new TextEncoder().encode(JSON.stringify(res) + "\n"));
+        },
+      }),
+    };
+    Object.defineProperty(navigator, "serial", {
+      value: { requestPort: async () => port },
+    });
+  });
+  await page.goto("/");
+  await page.locator("#splashConnect").click();
+  await expect(page.locator(".deviceBar")).toContainText(
+    "Stumm · Sprache 62 %",
+  );
+  await expect(page.locator(".deviceBar")).toContainText("Hinweise 23 %");
+  await expect(page.locator(".deviceBar")).toContainText(/\d\d:\d\d:\d\d/);
+  await expect(page.getByRole("button", { name: /SD-Karte/ })).toBeDisabled();
+  await page.locator(".tile").nth(1).click();
+  await page.getByText("Als Hintergrund verwenden").click();
+  await expect(page.locator(".tile").nth(1)).toContainText("Aktiv");
+  await page.getByRole("button", { name: /Audiopartition/ }).click();
+  await expect(page.getByText("010.mp3")).toBeVisible();
+});
+test("SD wallpaper override switches back to the internal selection", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".demo").click();
+  await page.locator(".tile").nth(1).click();
+  await page.getByText("Als Hintergrund verwenden").click();
+  await expect(page.locator(".tile").nth(1)).toContainText("Aktiv");
+  await page.getByText("Interner Speicher", { exact: true }).click();
+  await page.locator(".tile").nth(2).click();
+  await page.getByText("Als Hintergrund verwenden").click();
+  await expect(page.locator(".tile").nth(2)).toContainText("Aktiv");
+  await page.getByRole("button", { name: "SD-Karte", exact: true }).click();
+  await expect(page.locator(".badge")).toHaveCount(0);
+});

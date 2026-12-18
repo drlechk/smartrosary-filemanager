@@ -31,6 +31,10 @@ import {
 import { type Device } from "./device";
 import { type Inventory } from "./serial";
 import { errorText } from "./serial";
+import { DeviceBar } from "./DeviceBar";
+import { pictureId } from "./internal";
+import { AudioPanel } from "./AudioPanel";
+import { flashAudio, prepareAudio, type Manifest } from "./audio";
 const icons = { picture: Gallery, voice: Mic, tone: BellRing };
 const empty = { picture: [], voice: [], tone: [] };
 const label = (n: number) => (n === 1 ? "Datei" : "Dateien");
@@ -101,21 +105,25 @@ function Media({ item }: { item: Item }) {
   );
 }
 function Detail({
+  internal,
+  name,
+  last,
   item,
   installed,
   active,
   writable,
   close,
   action,
-  width,
 }: {
+  internal: boolean;
+  name: string;
+  last: boolean;
   item: Item;
   installed: boolean;
   active: boolean;
   writable: boolean;
   close: () => void;
   action: (what: string) => void;
-  width: Inventory["width"];
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [confirm, setConfirm] = useState(false);
@@ -131,7 +139,7 @@ function Detail({
         <Media item={item} />
         <h2 id="detail-title">{item.title}</h2>
         <p>{item.subtitle}</p>
-        <code>{fileName(item, width)}</code>
+        <code>{name}</code>
         {item.preview && (
           <>
             <audio controls preload="none" src={item.preview} />
@@ -141,8 +149,10 @@ function Detail({
         {confirm ? (
           <>
             <p>
-              Diese Datei von der SD-Karte löschen?
-              {active
+              Diese Datei{" "}
+              {internal ? "aus dem internen Speicher" : "von der SD-Karte"}{" "}
+              löschen?
+              {active && !internal
                 ? " Die aktive Auswahl wechselt zurück zum internen Medienangebot."
                 : ""}
             </p>
@@ -157,7 +167,7 @@ function Detail({
           <div className="actions">
             {installed ? (
               <>
-                {(!active || item.kind !== "tone") &&
+                {(!active || (!internal && item.kind !== "tone")) &&
                   (item.kind !== "tone" || writable) && (
                     <button
                       className="primary"
@@ -166,8 +176,10 @@ function Detail({
                       {active
                         ? item.kind === "voice"
                           ? "Interne Stimme verwenden"
-                          : "Gebetszuordnung verwenden"
-                        : "Auf dem Rosary aktivieren"}
+                          : "Internen Hintergrund verwenden"
+                        : item.kind === "picture"
+                          ? "Als Hintergrund verwenden"
+                          : "Auf dem Rosary aktivieren"}
                     </button>
                   )}
                 {writable && (
@@ -176,7 +188,16 @@ function Detail({
                       <Download />
                       Sichern
                     </button>
-                    <button className="danger" onClick={() => setConfirm(true)}>
+                    {last && (
+                      <small>
+                        Das letzte interne Bild bleibt als Reserve erhalten.
+                      </small>
+                    )}
+                    <button
+                      disabled={last}
+                      className="danger"
+                      onClick={() => setConfirm(true)}
+                    >
                       <Trash2 />
                       Löschen
                     </button>
@@ -187,7 +208,7 @@ function Detail({
               writable && (
                 <button className="primary" onClick={() => action("put")}>
                   <Upload />
-                  Auf SD-Karte übertragen
+                  {internal ? "Intern speichern" : "Auf SD-Karte übertragen"}
                 </button>
               )
             )}
@@ -207,7 +228,72 @@ export function Library({
   info: Inventory;
   disconnect: (msg: string) => void;
 }) {
-  const [inv, setInv] = useState(info);
+  const [sd, setInv] = useState(info);
+  const [internal, switchStorage] = useState(!info.ready);
+  const flash = device.flash;
+  const p = flash?.pictures;
+  const selected = p?.files.find((f) => f.selected);
+  const inv: Inventory =
+    internal && p && flash
+      ? {
+          ...sd,
+          token: sd.flashToken,
+          bytes: p.total,
+          free: p.total - p.used,
+          warning: "",
+          ids: {
+            picture: p.files.map(pictureId),
+            voice: flash.audio.files.map((f) => f.name),
+            tone: [],
+          },
+          active: {
+            voice: "",
+            tone: "",
+            picture: !sd.active.picture && selected ? pictureId(selected) : "",
+          },
+        }
+      : sd;
+  const filename = (item: Item) =>
+    internal
+      ? (p?.files.find((f) => pictureId(f) === item.id)?.name ??
+        "/" + item.id + ".bin")
+      : fileName(item, sd.width);
+  async function install(c: Manifest, id: string, tones: number[]) {
+    let handedOff = false;
+    const progress = (title: string, n: number) => setBusy({ title, n });
+    try {
+      progress("Audiopaket prüfen", 1);
+      const data = await prepareAudio(c, id, tones);
+      if (device.wire) {
+        handedOff = true;
+        await flashAudio(device.wire, data, progress);
+        disconnect(
+          "Audiopartition geprüft und installiert. Nach dem Neustart erneut verbinden.",
+        );
+      } else {
+        const audio = flash!.audio;
+        audio.files = audio.files
+          .filter((f) => !f.name.startsWith("tone"))
+          .concat(
+            tones.map((i) => ({
+              name: "tone" + String(i).padStart(2, "0") + ".bin",
+              size: 24576,
+            })),
+          );
+        notify("Demo · Audiopaket geprüft. Austausch simuliert.");
+      }
+    } catch (e) {
+      if (handedOff)
+        disconnect(
+          "Audiotausch nicht bestätigt. " +
+            errorText(e) +
+            " Bitte neu verbinden.",
+        );
+      else notify(errorText(e));
+    } finally {
+      setBusy(undefined);
+    }
+  }
   const [kind, change] = useState<Kind>("picture");
   const [browse, show] = useState(false);
   const [items, setItems] = useState<Record<Kind, Item[]>>(empty);
@@ -227,6 +313,20 @@ export function Library({
   const task = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    const header = document.querySelector("header");
+    if (header) header.inert = true;
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (header) header.inert = false;
+    };
+  }, [!!busy]);
+  useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     Promise.allSettled(
@@ -245,7 +345,7 @@ export function Library({
     kind === "voice"
       ? 64 - inv.ids.voice.length
       : kind === "picture"
-        ? 640 - inv.ids.picture.length
+        ? (internal ? 10 : 640) - inv.ids.picture.length
         : Infinity;
   const installed = (item: Item) => inv.ids[item.kind].includes(item.id);
   const active = (item: Item) => inv.active[item.kind] === item.id;
@@ -260,7 +360,7 @@ export function Library({
             kind,
             title: id,
             group: "Lokale Dateien",
-            subtitle: "Datei auf der Karte",
+            subtitle: internal ? "Interne Datei" : "Datei auf der Karte",
           },
       );
   const groups = new Map<string, number>();
@@ -270,7 +370,9 @@ export function Library({
     (i) =>
       (!group || i.group === group) &&
       (!style || i.subtitle.endsWith(style)) &&
-      norm([i.title, i.subtitle, i.id].join(" ")).includes(norm(term.trim())),
+      norm([i.title, i.subtitle, i.id, filename(i)].join(" ")).includes(
+        norm(term.trim()),
+      ),
   );
   function navigate(k: Kind, b = false) {
     change(k);
@@ -303,14 +405,25 @@ export function Library({
     task.current = controller;
     const signal = controller.signal;
     const refresh = async () => {
-      setBusy({ title: "Karte neu einlesen", n: 0 });
+      setBusy({ title: "Speicher neu einlesen", n: 0 });
       const state = await device.load((n) =>
-        setBusy({ title: "Karte neu einlesen", n }),
+        setBusy({ title: "Speicher neu einlesen", n }),
       );
-      if (state.token !== info.token || state.width !== info.width)
+      if (
+        state.token !== info.token ||
+        state.flashToken !== info.flashToken ||
+        state.width !== info.width
+      )
         throw Error("Karte gewechselt. Bitte erneut verbinden.");
       setInv(state);
       pick([]);
+      if (what === "select" && list.length === 1 && completed === 1) {
+        const item = list[0];
+        const chosen = internal
+          ? !state.active.picture && device.find(item.id).selected
+          : state.active[item.kind] === (active(item) ? "" : item.id);
+        if (!chosen) notify("Der Rosary hat die Auswahl nicht bestätigt.");
+      }
     };
     let completed = 0;
     try {
@@ -329,14 +442,17 @@ export function Library({
                 : undefined,
           });
         update(0);
-        if (what === "put") await device.put(item, signal, update);
-        if (what === "select") await device.select(item, active(item));
-        if (what === "remove") await device.remove(item);
+        if (what === "put") await device.put(item, signal, update, internal);
+        if (what === "select")
+          await device.select(item, active(item), internal);
+        if (what === "remove") await device.remove(item, internal);
         if (what === "export") {
-          const body = await device.get(item, signal, update);
+          const body = await device.get(item, signal, update, internal);
           const a = document.createElement("a");
-          a.href = URL.createObjectURL(new Blob([body]));
-          a.download = fileName(item, inv.width);
+          a.href = URL.createObjectURL(
+            new Blob([internal ? body.slice(0, -4) : body]),
+          );
+          a.download = filename(item).replace(/^\//, "");
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 3000);
         }
@@ -370,6 +486,7 @@ export function Library({
   }
   return (
     <>
+      <DeviceBar device={device} paused={!!busy} />
       <main inert={!!busy}>
         <aside>
           <div className="device">
@@ -388,7 +505,7 @@ export function Library({
             </div>
             <div className="capacity">
               <HardDrive />
-              SD-Karte · {bytes(inv.bytes)}
+              {internal ? "Bildspeicher" : "SD-Karte"} · {bytes(inv.bytes)}
             </div>
             {inv.free !== undefined && (
               <div className="usage">
@@ -403,38 +520,80 @@ export function Library({
               </div>
             )}
           </div>
+          <nav aria-label="Speicher">
+            <button
+              disabled={!sd.ready}
+              aria-current={!internal ? "page" : undefined}
+              onClick={() => {
+                switchStorage(false);
+                navigate("picture");
+              }}
+            >
+              <HardDrive />
+              SD-Karte{!sd.ready ? " · nicht bereit" : ""}
+            </button>
+            <button
+              disabled={!flash}
+              aria-current={internal ? "page" : undefined}
+              onClick={() => {
+                switchStorage(true);
+                navigate("picture");
+              }}
+            >
+              <HardDrive />
+              Interner Speicher
+            </button>
+          </nav>
           <nav aria-label="Medien">
-            {categories.map((k) => {
-              const Icon = icons[k];
-              return (
-                <button
-                  key={k}
-                  aria-current={kind === k ? "page" : undefined}
-                  onClick={() => navigate(k)}
-                >
-                  <Icon />
-                  <span>{titleFor[k]}</span>
-                  <b>{inv.ids[k].length}</b>
-                </button>
-              );
-            })}
+            {categories
+              .filter((k) => !internal || k !== "tone")
+              .map((k) => {
+                const Icon = icons[k];
+                return (
+                  <button
+                    key={k}
+                    aria-current={kind === k ? "page" : undefined}
+                    onClick={() => navigate(k)}
+                  >
+                    <Icon />
+                    <span>
+                      {internal && k === "voice"
+                        ? "Audiopartition"
+                        : titleFor[k]}
+                    </span>
+                    <b>{inv.ids[k].length}</b>
+                  </button>
+                );
+              })}
           </nav>
           <div className="meta">
-            Auf der SD-Karte
-            <p>
-              {inv.ids.picture.length} / 640 Bilder
-              <br />
-              {inv.ids.voice.length} / 64 Stimmen
-              <br />
-              {inv.ids.tone.length} Klangthemen
-            </p>
+            {internal ? (
+              <>{inv.ids.picture.length} / 10 Bilder · intern</>
+            ) : (
+              <>
+                Auf der SD-Karte
+                <p>
+                  {inv.ids.picture.length} / 640 Bilder
+                  <br />
+                  {inv.ids.voice.length} / 64 Stimmen
+                  <br />
+                  {inv.ids.tone.length} Klangthemen
+                </p>
+              </>
+            )}
           </div>
         </aside>
         <section className="content">
           <div className="row">
             <div>
-              <small>Medienverwaltung</small>
-              <h1>{titleFor[kind]}</h1>
+              <small>
+                Medienverwaltung · {internal ? "Interner Speicher" : "SD-Karte"}
+              </small>
+              <h1>
+                {internal && kind === "voice"
+                  ? "Audiopartition"
+                  : titleFor[kind]}
+              </h1>
             </div>
             <button
               className="icon"
@@ -454,6 +613,11 @@ export function Library({
               im Browser.
             </p>
           )}
+          {!flash && (
+            <p className="hint">
+              Der interne Speicher benötigt die aktualisierte SD-Karte-Firmware.
+            </p>
+          )}
           {!writable && (
             <p className="hint">
               Diese Firmware unterstützt die Dateiliste und die Medienauswahl.
@@ -462,67 +626,6 @@ export function Library({
             </p>
           )}
           {inv.warning && <p className="hint">{inv.warning}</p>}
-          <div className="tabs">
-            <button aria-pressed={!browse} onClick={() => navigate(kind)}>
-              Auf der Karte ({inv.ids[kind].length})
-            </button>
-            <button aria-pressed={browse} onClick={() => navigate(kind, true)}>
-              Mediathek{" "}
-              {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
-            </button>
-          </div>
-          <div className="filters">
-            <label>
-              <Search />
-              <input
-                type="search"
-                placeholder="Suchen …"
-                aria-label="Suchen"
-                value={term}
-                onChange={(e) => search(e.target.value)}
-              />
-            </label>
-            {kind !== "tone" && (
-              <select
-                aria-label="Kategorie"
-                value={group}
-                onChange={(e) => filter(e.target.value)}
-              >
-                <option value="">
-                  {kind === "voice" ? "Alle Sprachen" : "Alle Kategorien"} (
-                  {source.length})
-                </option>
-                {Array.from(groups).map(([g, n]) => (
-                  <option key={g} value={g}>
-                    {g} ({n})
-                  </option>
-                ))}
-              </select>
-            )}
-            {kind === "picture" && (
-              <select
-                aria-label="Stil"
-                value={style}
-                onChange={(e) => variant(e.target.value)}
-              >
-                <option value="">Beide Stile</option>
-                <option>Malerisch</option>
-                <option>Grafisch</option>
-              </select>
-            )}
-          </div>
-          {!catalogItems.length && (
-            <p className="hint">
-              {loading
-                ? "Katalog wird geladen …"
-                : "Katalog nicht erreichbar. Dateien auf der SD-Karte bleiben verfügbar."}{" "}
-              {!loading && (
-                <button onClick={() => retry(attempt + 1)}>
-                  Erneut versuchen
-                </button>
-              )}
-            </p>
-          )}
           {message && (
             <div className="notice" role="status">
               {message}
@@ -535,102 +638,195 @@ export function Library({
               </button>
             </div>
           )}
-          <div className="subline">
-            <span>
-              {visible.length} {label(visible.length)}
-            </span>
-            {browse && writable && visible.some((i) => !installed(i)) && (
-              <button
-                className="link"
-                onClick={() =>
-                  pick([
-                    ...new Set([
-                      ...selection,
-                      ...visible.filter((i) => !installed(i)),
-                    ]),
-                  ])
-                }
-              >
-                <CheckCheck />
-                Alle sichtbaren auswählen
-              </button>
-            )}
-            {!browse && writable && (
-              <button className="link" onClick={() => navigate(kind, true)}>
-                <Plus />
-                Hinzufügen
-              </button>
-            )}
-          </div>
-          <div
-            className={"grid " + kind}
-            style={
-              {
-                "--ratio": inv.width + " / " + (816 - inv.width),
-              } as React.CSSProperties
-            }
-          >
-            {visible.map((item) => {
-              const chosen = selection.includes(item);
-              return (
-                <article className={chosen ? "chosen" : ""} key={key(item)}>
-                  <button className="tile" onClick={() => open(item)}>
-                    <Media item={item} />
-                    {installed(item) && (active(item) || browse) && (
-                      <span className="badge">
-                        <CircleCheck />
-                        {active(item) ? "Aktiv" : "Installiert"}
-                      </span>
-                    )}
-                    <span className="caption">
-                      <strong>{item.title}</strong>
-                      <span>{item.subtitle}</span>
-                    </span>
-                    <ChevronRight className="chev" />
-                  </button>
-                  {browse && writable && !installed(item) && (
-                    <button
-                      className="pick"
-                      aria-label={item.title + " auswählen"}
-                      aria-pressed={chosen}
-                      onClick={() => toggle(item)}
-                    >
-                      {chosen ? <Check /> : <Plus />}
+          {internal && kind === "voice" && flash ? (
+            <AudioPanel
+              demo={!device.wire}
+              audio={flash.audio}
+              install={install}
+              active={sd.active.voice}
+              voices={items.voice}
+              tones={items.tone}
+            />
+          ) : (
+            <>
+              {kind === "picture" && sd.active.picture && (
+                <p className="hint">
+                  Aktiver SD-Hintergrund · {sd.active.picture}{" "}
+                  {internal
+                    ? "· Ein internes Bild aktiviert wieder den Gerätespeicher."
+                    : ""}
+                </p>
+              )}
+              <div className="tabs">
+                <button aria-pressed={!browse} onClick={() => navigate(kind)}>
+                  {internal ? "Intern" : "Auf der Karte"} (
+                  {inv.ids[kind].length})
+                </button>
+                <button
+                  aria-pressed={browse}
+                  onClick={() => navigate(kind, true)}
+                >
+                  Mediathek{" "}
+                  {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
+                </button>
+              </div>
+              <div className="filters">
+                <label>
+                  <Search />
+                  <input
+                    type="search"
+                    placeholder="Suchen …"
+                    aria-label="Suchen"
+                    value={term}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
+                {kind !== "tone" && (
+                  <select
+                    aria-label="Kategorie"
+                    value={group}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">
+                      {kind === "voice" ? "Alle Sprachen" : "Alle Kategorien"} (
+                      {source.length})
+                    </option>
+                    {Array.from(groups).map(([g, n]) => (
+                      <option key={g} value={g}>
+                        {g} ({n})
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {kind === "picture" && (
+                  <select
+                    aria-label="Stil"
+                    value={style}
+                    onChange={(e) => variant(e.target.value)}
+                  >
+                    <option value="">Beide Stile</option>
+                    <option>Malerisch</option>
+                    <option>Grafisch</option>
+                  </select>
+                )}
+              </div>
+              {!catalogItems.length && (
+                <p className="hint">
+                  {loading
+                    ? "Katalog wird geladen …"
+                    : "Katalog nicht erreichbar. Installierte Dateien bleiben verfügbar."}{" "}
+                  {!loading && (
+                    <button onClick={() => retry(attempt + 1)}>
+                      Erneut versuchen
                     </button>
                   )}
-                </article>
-              );
-            })}
-          </div>
-          {!visible.length && (!loading || source.length > 0) && (
-            <div className="nothing">
-              {source.length
-                ? "Keine Treffer. Ändere die Suche oder die Filter."
-                : "Keine Dateien in dieser Ansicht."}
-            </div>
-          )}
-          {selection.length > 0 && (
-            <div className="selection">
-              <button
-                aria-label="Auswahl aufheben"
-                className="icon"
-                onClick={() => pick([])}
+                </p>
+              )}
+
+              <div className="subline">
+                <span>
+                  {visible.length} {label(visible.length)}
+                </span>
+                {browse && writable && visible.some((i) => !installed(i)) && (
+                  <button
+                    className="link"
+                    onClick={() =>
+                      pick([
+                        ...new Set([
+                          ...selection,
+                          ...visible.filter((i) => !installed(i)),
+                        ]),
+                      ])
+                    }
+                  >
+                    <CheckCheck />
+                    Alle sichtbaren auswählen
+                  </button>
+                )}
+                {!browse && writable && (
+                  <button className="link" onClick={() => navigate(kind, true)}>
+                    <Plus />
+                    Hinzufügen
+                  </button>
+                )}
+              </div>
+              <div
+                className={"grid " + kind}
+                style={
+                  {
+                    "--ratio": inv.width + " / " + (816 - inv.width),
+                  } as React.CSSProperties
+                }
               >
-                <X />
-              </button>
-              <strong>{selection.length} ausgewählt</strong>
-              <button className="primary" onClick={() => run("put", selection)}>
-                <Upload />
-                Übertragen
-              </button>
-            </div>
+                {visible.map((item) => {
+                  const chosen = selection.includes(item);
+                  return (
+                    <article className={chosen ? "chosen" : ""} key={key(item)}>
+                      <button className="tile" onClick={() => open(item)}>
+                        <Media item={item} />
+                        {installed(item) && (active(item) || browse) && (
+                          <span className="badge">
+                            <CircleCheck />
+                            {active(item) ? "Aktiv" : "Installiert"}
+                          </span>
+                        )}
+                        <span className="caption">
+                          <strong>{item.title}</strong>
+                          <span>{item.subtitle}</span>
+                          {!browse && <code>{filename(item)}</code>}
+                        </span>
+                        <ChevronRight className="chev" />
+                      </button>
+                      {browse && writable && !installed(item) && (
+                        <button
+                          className="pick"
+                          aria-label={item.title + " auswählen"}
+                          aria-pressed={chosen}
+                          onClick={() => toggle(item)}
+                        >
+                          {chosen ? <Check /> : <Plus />}
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+              {!visible.length && (!loading || source.length > 0) && (
+                <div className="nothing">
+                  {source.length
+                    ? "Keine Treffer. Ändere die Suche oder die Filter."
+                    : "Keine Dateien in dieser Ansicht."}
+                </div>
+              )}
+              {selection.length > 0 && (
+                <div className="selection">
+                  <button
+                    aria-label="Auswahl aufheben"
+                    className="icon"
+                    onClick={() => pick([])}
+                  >
+                    <X />
+                  </button>
+                  <strong>{selection.length} ausgewählt</strong>
+                  <button
+                    className="primary"
+                    onClick={() => run("put", selection)}
+                  >
+                    <Upload />
+                    Übertragen
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </section>
       </main>
       {detail && (
         <Detail
           item={detail}
-          width={inv.width}
+          internal={internal}
+          name={filename(detail)}
+          last={internal && inv.ids.picture.length <= 1}
           installed={installed(detail)}
           active={active(detail)}
           writable={writable}
