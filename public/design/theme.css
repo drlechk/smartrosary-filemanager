@@ -1,0 +1,15 @@
+/* Marienlicht. Device screens, chart pigments and severity indicators have
+   independent palettes. Keep them out of surface and typography overrides. */
+@font-face{font-family:Manrope;src:url(manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+html[data-site] {
+  --sr-ink:#112f52; --sr-muted:#485f79; --sr-page:#f5f9fe; --sr-card:#fff;
+  --sr-blue:#0667ba; --sr-on:#fff; --sr-soft:#e6f2ff; --sr-line:#d4e2f0;
+  --sr-gold:#ae812f; --sr-sky:url(sky.svg); --sr-shadow:0 6px 24px #14396109;
+  color-scheme:light; background:var(--sr-page);
+}
+html[data-site][data-sr-theme="dark"] {
+  --sr-ink:#f4f8ff; --sr-muted:#c1d3e9; --sr-page:#07162a; --sr-card:#0e223c;
+  --sr-blue:#90ccff; --sr-on:#061e38; --sr-soft:#16385b; --sr-line:#294462;
+  --sr-gold:#f3d795; --sr-sky:url(night.svg); --sr-shadow:0 6px 24px #020d2017;
+  color-scheme:dark;
+}
