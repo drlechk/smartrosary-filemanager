@@ -71,3 +71,7 @@ Die [Testseite](https://drlechk.github.io/smartrosary-filemanager/) ist über di
 Der [Workflow](.github/workflows/pages.yml) prüft Pull Requests und Änderungen an `main`. Nach TypeScript-Build, Unit-Tests und Browserprüfungen wird nur das geprüfte Verzeichnis `dist` von `main` auf GitHub Pages veröffentlicht. Der Workflow ist auch manuell startbar. Die Zeitangabe im Footer verwendet wie beim Dashboard den Änderungszeitpunkt des ausgelieferten Dokuments in der lokalen Zeitzone.
 
 Es gelten die [Projektlizenz](LICENSE) und die [Hinweise zu Abhängigkeiten](public/THIRD-PARTY.txt).
+
+### WLAN-Begrüßung
+
+Beim Verbinden kann sich ein Begrüßungsfenster des Betriebssystems öffnen. Die [Begrüßungsseite](docs/portal.jpg) mit dem Smart-Rosary-Logo enthält einen Link und die markierbare Adresse `http://192.168.4.1/`. Sollte das Fenster den Link selbst öffnen, die Adresse in den normalen Browser kopieren. Der Link funktioniert auch ohne Begrüßungsfenster. Das Gerät erlaubt genau einen verbundenen WLAN-Client. `0/1` bedeutet frei und `1/1` belegt. Der Build erzeugt dafür zusätzlich `portal.html.gz`.

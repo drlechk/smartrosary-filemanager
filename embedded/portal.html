@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smart Rosary · File Manager</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        isolation: isolate;
+        text-align: center;
+        background: radial-gradient(
+          ellipse at 50% 80%,
+          #254e73,
+          #0b203b 67%,
+          #071527
+        );
+        color: #fff;
+        font:
+          1rem/1.55 system-ui,
+          sans-serif;
+      }
+      .hills {
+        position: fixed;
+        inset: auto 0 0;
+        width: 100%;
+        height: 38vh;
+        -webkit-mask-image: linear-gradient(transparent, black 44%);
+        mask-image: linear-gradient(transparent, black 44%);
+        z-index: -1;
+      }
+      main {
+        width: min(100%, 32rem);
+        padding: 2rem 1.25rem 8vh;
+      }
+      img {
+        display: block;
+        width: clamp(72px, 15vh, 112px);
+        margin: auto;
+        border-radius: 50%;
+        outline: 1.5px solid #e6c992;
+        outline-offset: 8px;
+        box-shadow: 0 6px 45px #a0dfff20;
+      }
+      h1 {
+        font:
+          normal clamp(2.4rem, 9vw, 3rem)/1.1 Georgia,
+          serif;
+        margin: 1.5rem 0 0.45rem;
+      }
+      small {
+        font-size: 0.75rem;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        color: #ead19e;
+      }
+      p {
+        margin: 1.6rem auto 1.25rem;
+        max-width: 37ch;
+        text-wrap: pretty;
+        color: #e0eaf7;
+      }
+      a {
+        display: inline-block;
+        background: #f4dfb6;
+        color: #102643;
+        text-decoration: none;
+        padding: 0.8rem 1.2rem;
+        border-radius: 2rem;
+        font-weight: 650;
+      }
+      a:focus-visible {
+        outline: 3px solid white;
+        outline-offset: 4px;
+      }
+      address {
+        margin-top: 1rem;
+        font: 1.05rem monospace;
+        user-select: all;
+        -webkit-user-select: all;
+      }
+    </style>
+  </head>
+  <body>
+    <!--LANDSCAPE-->
+    <main>
+      <img alt="" src="data:image/svg+xml;base64,LOGO_DATA" />
+      <h1>Smart Rosary</h1>
+      <small>File Manager</small>
+      <p>
+        Stay connected to this Wi-Fi network without internet. Open the address
+        below in your usual browser and enter the PIN shown on the Rosary.
+      </p>
+      <a target="_blank" rel="noopener noreferrer" href="http://192.168.4.1/"
+        >Open File Manager</a
+      >
+      <address>http://192.168.4.1/</address>
+    </main>
+    <script>
+      const messages = {
+        de: [
+          "Bleibe auch ohne Internet mit diesem WLAN verbunden. Öffne die Adresse in deinem gewohnten Browser und gib dort die PIN vom Rosary ein.",
+          "File Manager öffnen",
+        ],
+        pl: [
+          "Pozostań w tej sieci Wi-Fi mimo braku internetu. Otwórz poniższy adres w swojej przeglądarce i wpisz PIN z różańca.",
+          "Otwórz menedżer plików",
+        ],
+        es: [
+          "Mantén la conexión a esta red Wi-Fi sin internet. Abre esta dirección en tu navegador habitual e introduce el PIN que aparece en el rosario.",
+          "Abrir el gestor de archivos",
+        ],
+        fr: [
+          "Restez connecté à ce réseau Wi-Fi sans Internet. Ouvrez cette adresse dans votre navigateur habituel et saisissez le code PIN du chapelet.",
+          "Ouvrir le gestionnaire de fichiers",
+        ],
+        pt: [
+          "Mantém a ligação a esta rede Wi-Fi sem internet. Abre o endereço no teu navegador habitual e introduz o PIN apresentado no rosário.",
+          "Abrir o gestor de ficheiros",
+        ],
+      };
+      const lang = (navigator.language || "en").toLowerCase().split("-")[0];
+      if (messages[lang]) {
+        document.documentElement.lang = lang;
+        document.querySelector("p").textContent = messages[lang][0];
+        document.querySelector("a").textContent = messages[lang][1];
+      }
+    </script>
+  </body>
+</html>

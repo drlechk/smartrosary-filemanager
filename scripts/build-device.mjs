@@ -32,3 +32,15 @@ mkdirSync(dirname(target), { recursive: true });
 if (!existsSync(target) || !readFileSync(target).equals(gz))
   writeFileSync(target, gz);
 console.log("File Manager: " + gz.length + " bytes gzip");
+
+const portal = readFileSync("embedded/portal.html", "utf8")
+  .replace("LOGO_DATA", logo)
+  .replace("<!--LANDSCAPE-->", () =>
+    readFileSync("public/design/night.svg", "utf8"),
+  );
+const welcome = gzipSync(portal, { level: 9 });
+const file = dirname(target) + "/portal.html.gz";
+if (welcome.length > 32000) throw Error("Portal too large");
+if (!existsSync(file) || !readFileSync(file).equals(welcome))
+  writeFileSync(file, welcome);
+console.log("Smart Rosary portal: " + welcome.length + " bytes gzip");

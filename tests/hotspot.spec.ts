@@ -80,3 +80,31 @@ test("offline File Manager uses a PIN, session header and separate media tokens"
   expect(actions.at(-1)).toBe("logout");
   expect(page.url()).toBe(origin + "/");
 });
+
+test("welcome page is local and gives a selectable browser address without asking for the PIN", async ({
+  browser,
+}) => {
+  const html = gunzipSync(
+    readFileSync("dist-device/portal.html.gz"),
+  ).toString();
+  for (const lang of ["de", "pl", "en", "pt", "es", "fr"]) {
+    const p = await browser.newPage({
+      locale: lang,
+      viewport: { width: 360, height: 720 },
+    });
+    const requests: string[] = [];
+    p.on("request", (r) => requests.push(r.url()));
+    await p.setContent(html);
+    await expect(p.locator("html")).toHaveAttribute("lang", lang);
+    await expect(p.locator(".hills")).toBeVisible();
+    await expect(p.locator("img")).toBeVisible();
+    await expect(p.locator("address")).toHaveText("http://192.168.4.1/");
+    await expect(p.locator("a")).toHaveAttribute("href", "http://192.168.4.1/");
+    await expect(p.locator("input")).toHaveCount(0);
+    expect(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(360);
+    expect(requests).toEqual([]);
+    await p.close();
+  }
+});
