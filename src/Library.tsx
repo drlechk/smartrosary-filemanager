@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useLanguage, fileCount, errorText, Problem, type Lang } from "./i18n";
+import { useMemo, useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   BellRing,
@@ -24,21 +25,26 @@ import {
   fileName,
   key,
   norm,
-  titleFor,
+  localize,
   type Item,
   type Kind,
 } from "./media";
 import { type Device } from "./device";
 import { type Inventory } from "./serial";
-import { errorText } from "./serial";
+
 import { DeviceBar } from "./DeviceBar";
 import { pictureId } from "./internal";
 import { AudioPanel } from "./AudioPanel";
 import { flashAudio, prepareAudio, type Manifest } from "./audio";
 const icons = { picture: Gallery, voice: Mic, tone: BellRing };
 const empty = { picture: [], voice: [], tone: [] };
-const label = (n: number) => (n === 1 ? "Datei" : "Dateien");
-function Rosary({ width }: { width: Inventory["width"] }) {
+function Rosary({
+  width,
+  version,
+}: {
+  width: Inventory["width"];
+  version?: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const stop = new AbortController();
@@ -61,14 +67,28 @@ function Rosary({ width }: { width: Inventory["width"] }) {
         frame.data[2 * i + 3] = 255;
       }
       ctx.putImageData(frame, 0, 0);
+      if (version) {
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "500 16px Manrope, sans-serif";
+        ctx.fillStyle = "#d4e7fc";
+        ctx.fillText(
+          "v" + version,
+          width / 2,
+          Math.floor(h / 2) + Math.floor(0.23 * h),
+        );
+      }
     }
     void render().catch(() => {});
     return () => stop.abort();
-  }, [width]);
+  }, [width, version]);
   return (
     <div
       className="rosary-stage"
-      aria-hidden="true"
+      role="img"
+      aria-label={version ? "Smart Rosary · v" + version : "Smart Rosary"}
+      title={version ? "Firmware v" + version : undefined}
+      data-version={version}
       data-shape={width === 368 ? "portrait" : "landscape"}
     >
       <div className="rosary-case">
@@ -79,9 +99,9 @@ function Rosary({ width }: { width: Inventory["width"] }) {
     </div>
   );
 }
-function bytes(n: number) {
+function bytes(n: number, lang: Lang) {
   return (
-    (n >= 1e9 ? n / 1e9 : n / 1e6).toLocaleString("de", {
+    (n >= 1e9 ? n / 1e9 : n / 1e6).toLocaleString(lang, {
       maximumFractionDigits: 2,
     }) + (n >= 1e9 ? " GB" : " MB")
   );
@@ -125,6 +145,7 @@ function Detail({
   close: () => void;
   action: (what: string) => void;
 }) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
@@ -132,7 +153,7 @@ function Detail({
   }, []);
   return (
     <dialog ref={ref} aria-labelledby="detail-title" onCancel={close}>
-      <button className="icon close" aria-label="Schließen" onClick={close}>
+      <button className="icon close" aria-label={t.close} onClick={close}>
         <X />
       </button>
       <div className="detail">
@@ -143,23 +164,19 @@ function Detail({
         {item.preview && (
           <>
             <audio controls preload="none" src={item.preview} />
-            <small>Hörprobe aus dem Katalog</small>
+            <small>{t.preview}</small>
           </>
         )}
         {confirm ? (
           <>
             <p>
-              Diese Datei{" "}
-              {internal ? "aus dem internen Speicher" : "von der SD-Karte"}{" "}
-              löschen?
-              {active && !internal
-                ? " Die aktive Auswahl wechselt zurück zum internen Medienangebot."
-                : ""}
+              {internal ? t.deleteInternal : t.deleteCard}{" "}
+              {active && !internal ? t.revert : ""}
             </p>
             <div className="actions">
-              <button onClick={() => setConfirm(false)}>Abbrechen</button>
+              <button onClick={() => setConfirm(false)}>{t.cancel}</button>
               <button className="danger" onClick={() => action("remove")}>
-                Endgültig löschen
+                {t.erase}
               </button>
             </div>
           </>
@@ -175,31 +192,27 @@ function Detail({
                     >
                       {active
                         ? item.kind === "voice"
-                          ? "Interne Stimme verwenden"
-                          : "Internen Hintergrund verwenden"
+                          ? t.internalVoice
+                          : t.internalImage
                         : item.kind === "picture"
-                          ? "Als Hintergrund verwenden"
-                          : "Auf dem Rosary aktivieren"}
+                          ? t.useImage
+                          : t.activate}
                     </button>
                   )}
                 {writable && (
                   <>
                     <button onClick={() => action("export")}>
                       <Download />
-                      Sichern
+                      {t.backup}
                     </button>
-                    {last && (
-                      <small>
-                        Das letzte interne Bild bleibt als Reserve erhalten.
-                      </small>
-                    )}
+                    {last && <small>{t.last}</small>}
                     <button
                       disabled={last}
                       className="danger"
                       onClick={() => setConfirm(true)}
                     >
                       <Trash2 />
-                      Löschen
+                      {t.remove}
                     </button>
                   </>
                 )}
@@ -208,7 +221,7 @@ function Detail({
               writable && (
                 <button className="primary" onClick={() => action("put")}>
                   <Upload />
-                  {internal ? "Intern speichern" : "Auf SD-Karte übertragen"}
+                  {internal ? t.store : t.toCard}
                 </button>
               )
             )}
@@ -228,6 +241,7 @@ export function Library({
   info: Inventory;
   disconnect: (msg: string) => void;
 }) {
+  const { lang, t } = useLanguage();
   const [sd, setInv] = useState(info);
   const [internal, switchStorage] = useState(!info.ready);
   const flash = device.flash;
@@ -262,14 +276,12 @@ export function Library({
     let handedOff = false;
     const progress = (title: string, n: number) => setBusy({ title, n });
     try {
-      progress("Audiopaket prüfen", 1);
+      progress(t.checkAudio, 1);
       const data = await prepareAudio(c, id, tones);
       if (device.wire) {
         handedOff = true;
-        await flashAudio(device.wire, data, progress);
-        disconnect(
-          "Audiopartition geprüft und installiert. Nach dem Neustart erneut verbinden.",
-        );
+        await flashAudio(device.wire, data, progress, t);
+        disconnect(t.audioDone);
       } else {
         const audio = flash!.audio;
         audio.files = audio.files
@@ -280,23 +292,27 @@ export function Library({
               size: 24576,
             })),
           );
-        notify("Demo · Audiopaket geprüft. Austausch simuliert.");
+        notify(t.demoDone);
       }
     } catch (e) {
       if (handedOff)
-        disconnect(
-          "Audiotausch nicht bestätigt. " +
-            errorText(e) +
-            " Bitte neu verbinden.",
-        );
-      else notify(errorText(e));
+        disconnect(t.failedAudio + " " + errorText(e, t) + " " + t.reconnect);
+      else notify(errorText(e, t));
     } finally {
       setBusy(undefined);
     }
   }
   const [kind, change] = useState<Kind>("picture");
   const [browse, show] = useState(false);
-  const [items, setItems] = useState<Record<Kind, Item[]>>(empty);
+  const [raw, setItems] = useState<Record<Kind, Item[]>>(empty);
+  const items = useMemo(
+    () => ({
+      picture: raw.picture.map((i) => localize(i, lang)),
+      tone: raw.tone.map((i) => localize(i, lang)),
+      voice: raw.voice.map((i) => localize(i, lang)),
+    }),
+    [raw, lang],
+  );
   const [loading, setLoading] = useState(true),
     [attempt, retry] = useState(0);
   const [term, search] = useState(""),
@@ -305,6 +321,9 @@ export function Library({
   const [detail, open] = useState<Item>(),
     [selection, pick] = useState<Item[]>([]);
   const [message, notify] = useState("");
+  useEffect(() => {
+    notify("");
+  }, [lang]);
   const [busy, setBusy] = useState<{
     title: string;
     n: number;
@@ -359,17 +378,19 @@ export function Library({
             id,
             kind,
             title: id,
-            group: "Lokale Dateien",
-            subtitle: internal ? "Interne Datei" : "Datei auf der Karte",
+            group: t.localFiles,
+            subtitle: internal ? t.localFile : t.cardFile,
           },
       );
-  const groups = new Map<string, number>();
-  for (const item of source)
-    groups.set(item.group, (groups.get(item.group) ?? 0) + 1);
+  const groups = new Map<string, { name: string; n: number }>();
+  for (const i of source) {
+    const id = i.groupId ?? "local";
+    groups.set(id, { name: i.group, n: (groups.get(id)?.n ?? 0) + 1 });
+  }
   const visible = source.filter(
     (i) =>
-      (!group || i.group === group) &&
-      (!style || i.subtitle.endsWith(style)) &&
+      (!group || (i.groupId ?? "local") === group) &&
+      (!style || i.style === style) &&
       norm([i.title, i.subtitle, i.id, filename(i)].join(" ")).includes(
         norm(term.trim()),
       ),
@@ -385,18 +406,16 @@ export function Library({
   }
   function toggle(i: Item) {
     pick((prev) =>
-      prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i],
+      prev.some((x) => key(x) === key(i))
+        ? prev.filter((x) => key(x) !== key(i))
+        : [...prev, i],
     );
   }
   async function run(what: string, list: Item[] = []) {
     if (task.current) return;
     if (what === "put" && list.length > room) {
       open(undefined);
-      notify(
-        "Für diese Kategorie sind noch " +
-          room +
-          " Plätze frei. Bitte verkleinere die Auswahl.",
-      );
+      notify(t.room.replace("{n}", String(room)));
       return;
     }
     open(undefined);
@@ -405,16 +424,14 @@ export function Library({
     task.current = controller;
     const signal = controller.signal;
     const refresh = async () => {
-      setBusy({ title: "Speicher neu einlesen", n: 0 });
-      const state = await device.load((n) =>
-        setBusy({ title: "Speicher neu einlesen", n }),
-      );
+      setBusy({ title: t.reread, n: 0 });
+      const state = await device.load((n) => setBusy({ title: t.reread, n }));
       if (
         state.token !== info.token ||
         state.flashToken !== info.flashToken ||
         state.width !== info.width
       )
-        throw Error("Karte gewechselt. Bitte erneut verbinden.");
+        throw new Problem("changed");
       setInv(state);
       pick([]);
       if (what === "select" && list.length === 1 && completed === 1) {
@@ -422,7 +439,7 @@ export function Library({
         const chosen = internal
           ? !state.active.picture && device.find(item.id).selected
           : state.active[item.kind] === (active(item) ? "" : item.id);
-        if (!chosen) notify("Der Rosary hat die Auswahl nicht bestätigt.");
+        if (!chosen) notify(t.notConfirmed);
       }
     };
     let completed = 0;
@@ -460,25 +477,25 @@ export function Library({
       }
       notify(
         what === "put"
-          ? completed + " " + label(completed) + " übertragen."
+          ? t.done.replace("{files}", fileCount(completed, lang))
           : what === "select"
-            ? "Auswahl gespeichert."
+            ? t.saved
             : what === "remove"
-              ? "Datei gelöscht."
+              ? t.deleted
               : what === "export"
-                ? "Datei gesichert."
-                : "Übersicht aktualisiert.",
+                ? t.backed
+                : t.updated,
       );
     } catch (e) {
       notify(
-        (completed ? completed + " abgeschlossen. " : "") +
-          (signal.aborted ? "Übertragung abgebrochen." : errorText(e)),
+        (completed ? t.partial.replace("{n}", String(completed)) + " " : "") +
+          (signal.aborted ? t.aborted : errorText(e, t)),
       );
     } finally {
       try {
         await refresh();
       } catch (e) {
-        disconnect(errorText(e));
+        disconnect(errorText(e, t));
       }
       setBusy(undefined);
       task.current = undefined;
@@ -492,35 +509,36 @@ export function Library({
           <div className="device">
             <div className="online">
               <i />
-              {device.wire ? "USB verbunden" : "Demo · simuliert"}
+              {device.wire ? t.connected : t.simulated}
             </div>
-            <Rosary width={inv.width} />
+            <Rosary width={inv.width} version={inv.firmware} />
             <div className="model">
               <h2>Waveshare</h2>
               <p>ESP32-S3-Touch-AMOLED 1.8 V2</p>
               <p>
-                {inv.width === 368 ? "Hochformat" : "Querformat"} · {inv.width}{" "}
-                × {816 - inv.width}
+                {inv.width === 368 ? t.portrait : t.landscape} · {inv.width} ×{" "}
+                {816 - inv.width}
               </p>
             </div>
             <div className="capacity">
               <HardDrive />
-              {internal ? "Bildspeicher" : "SD-Karte"} · {bytes(inv.bytes)}
+              {internal ? t.imageStore : t.card} · {bytes(inv.bytes, lang)}
             </div>
             {inv.free !== undefined && (
               <div className="usage">
                 <progress
-                  aria-label="Belegter Speicher"
+                  aria-label={t.usedLabel}
                   value={inv.bytes - inv.free}
                   max={inv.bytes}
                 />
                 <p>
-                  {bytes(inv.bytes - inv.free)} belegt · {bytes(inv.free)} frei
+                  {bytes(inv.bytes - inv.free, lang)} {t.used} ·{" "}
+                  {bytes(inv.free, lang)} {t.free}
                 </p>
               </div>
             )}
           </div>
-          <nav aria-label="Speicher">
+          <nav aria-label={t.storage}>
             <button
               disabled={!sd.ready}
               aria-current={!internal ? "page" : undefined}
@@ -530,7 +548,8 @@ export function Library({
               }}
             >
               <HardDrive />
-              SD-Karte{!sd.ready ? " · nicht bereit" : ""}
+              {t.card}
+              {!sd.ready ? " · " + t.notReady : ""}
             </button>
             <button
               disabled={!flash}
@@ -541,10 +560,10 @@ export function Library({
               }}
             >
               <HardDrive />
-              Interner Speicher
+              {t.internal}
             </button>
           </nav>
-          <nav aria-label="Medien">
+          <nav aria-label={t.media}>
             {categories
               .filter((k) => !internal || k !== "tone")
               .map((k) => {
@@ -557,9 +576,7 @@ export function Library({
                   >
                     <Icon />
                     <span>
-                      {internal && k === "voice"
-                        ? "Audiopartition"
-                        : titleFor[k]}
+                      {internal && k === "voice" ? t.partition : t[k]}
                     </span>
                     <b>{inv.ids[k].length}</b>
                   </button>
@@ -568,16 +585,18 @@ export function Library({
           </nav>
           <div className="meta">
             {internal ? (
-              <>{inv.ids.picture.length} / 10 Bilder · intern</>
+              <>
+                {inv.ids.picture.length} / 10 {t.images} · {t.inside}
+              </>
             ) : (
               <>
-                Auf der SD-Karte
+                {t.onSD}
                 <p>
-                  {inv.ids.picture.length} / 640 Bilder
+                  {inv.ids.picture.length} / 640 {t.images}
                   <br />
-                  {inv.ids.voice.length} / 64 Stimmen
+                  {inv.ids.voice.length} / 64 {t.voices}
                   <br />
-                  {inv.ids.tone.length} Klangthemen
+                  {inv.ids.tone.length} {t.themes}
                 </p>
               </>
             )}
@@ -587,18 +606,14 @@ export function Library({
           <div className="row">
             <div>
               <small>
-                Medienverwaltung · {internal ? "Interner Speicher" : "SD-Karte"}
+                {t.manage} · {internal ? t.internal : t.card}
               </small>
-              <h1>
-                {internal && kind === "voice"
-                  ? "Audiopartition"
-                  : titleFor[kind]}
-              </h1>
+              <h1>{internal && kind === "voice" ? t.partition : t[kind]}</h1>
             </div>
             <button
               className="icon"
-              aria-label="Neu einlesen"
-              title="Neu einlesen"
+              aria-label={t.reload}
+              title={t.reload}
               onClick={() => {
                 retry(attempt + 1);
                 void run("refresh");
@@ -607,30 +622,15 @@ export function Library({
               <RefreshCw />
             </button>
           </div>
-          {!device.wire && (
-            <p className="hint">
-              Demo mit Beispielbestand. Änderungen bleiben nur bis zum Trennen
-              im Browser.
-            </p>
-          )}
-          {!flash && (
-            <p className="hint">
-              Der interne Speicher benötigt die aktualisierte SD-Karte-Firmware.
-            </p>
-          )}
-          {!writable && (
-            <p className="hint">
-              Diese Firmware unterstützt die Dateiliste und die Medienauswahl.
-              Für Übertragen und Löschen bitte den aktuellen Branch SD-Karte
-              flashen.
-            </p>
-          )}
-          {inv.warning && <p className="hint">{inv.warning}</p>}
+          {!device.wire && <p className="hint">{t.demoHint}</p>}
+          {!flash && <p className="hint">{t.needFlash}</p>}
+          {!writable && <p className="hint">{t.old}</p>}
+          {inv.warning && <p className="hint">{t[inv.warning]}</p>}
           {message && (
             <div className="notice" role="status">
               {message}
               <button
-                aria-label="Hinweis schließen"
+                aria-label={t.dismiss}
                 className="icon"
                 onClick={() => notify("")}
               >
@@ -651,22 +651,19 @@ export function Library({
             <>
               {kind === "picture" && sd.active.picture && (
                 <p className="hint">
-                  Aktiver SD-Hintergrund · {sd.active.picture}{" "}
-                  {internal
-                    ? "· Ein internes Bild aktiviert wieder den Gerätespeicher."
-                    : ""}
+                  {t.activePicture} · {sd.active.picture}{" "}
+                  {internal ? "· " + t.back : ""}
                 </p>
               )}
               <div className="tabs">
                 <button aria-pressed={!browse} onClick={() => navigate(kind)}>
-                  {internal ? "Intern" : "Auf der Karte"} (
-                  {inv.ids[kind].length})
+                  {internal ? t.inside : t.onCard} ({inv.ids[kind].length})
                 </button>
                 <button
                   aria-pressed={browse}
                   onClick={() => navigate(kind, true)}
                 >
-                  Mediathek{" "}
+                  {t.library}{" "}
                   {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
                 </button>
               </div>
@@ -675,78 +672,76 @@ export function Library({
                   <Search />
                   <input
                     type="search"
-                    placeholder="Suchen …"
-                    aria-label="Suchen"
+                    placeholder={t.search + " …"}
+                    aria-label={t.search}
                     value={term}
                     onChange={(e) => search(e.target.value)}
                   />
                 </label>
                 {kind !== "tone" && (
                   <select
-                    aria-label="Kategorie"
+                    aria-label={t.category}
                     value={group}
                     onChange={(e) => filter(e.target.value)}
                   >
                     <option value="">
-                      {kind === "voice" ? "Alle Sprachen" : "Alle Kategorien"} (
+                      {kind === "voice" ? t.languages : t.categories} (
                       {source.length})
                     </option>
-                    {Array.from(groups).map(([g, n]) => (
+                    {Array.from(groups).map(([g, { name, n }]) => (
                       <option key={g} value={g}>
-                        {g} ({n})
+                        {name} ({n})
                       </option>
                     ))}
                   </select>
                 )}
                 {kind === "picture" && (
                   <select
-                    aria-label="Stil"
+                    aria-label={t.style}
                     value={style}
                     onChange={(e) => variant(e.target.value)}
                   >
-                    <option value="">Beide Stile</option>
-                    <option>Malerisch</option>
-                    <option>Grafisch</option>
+                    <option value="">{t.both}</option>
+                    <option value="painted">{t.painted}</option>
+                    <option value="graphic">{t.graphic}</option>
                   </select>
                 )}
               </div>
               {!catalogItems.length && (
                 <p className="hint">
-                  {loading
-                    ? "Katalog wird geladen …"
-                    : "Katalog nicht erreichbar. Installierte Dateien bleiben verfügbar."}{" "}
+                  {loading ? t.loading : t.offline}{" "}
                   {!loading && (
                     <button onClick={() => retry(attempt + 1)}>
-                      Erneut versuchen
+                      {t.retry}
                     </button>
                   )}
                 </p>
               )}
 
               <div className="subline">
-                <span>
-                  {visible.length} {label(visible.length)}
-                </span>
+                <span>{fileCount(visible.length, lang)}</span>
                 {browse && writable && visible.some((i) => !installed(i)) && (
                   <button
                     className="link"
                     onClick={() =>
                       pick([
-                        ...new Set([
-                          ...selection,
-                          ...visible.filter((i) => !installed(i)),
-                        ]),
+                        ...new Map(
+                          [
+                            ...selection,
+                            ...visible.filter((i) => !installed(i)),
+                          ].map((i) => [key(i), i]),
+                        ).values(),
                       ])
                     }
                   >
                     <CheckCheck />
-                    Alle sichtbaren auswählen
+                    {t.all}
                   </button>
                 )}
                 {!browse && writable && (
                   <button className="link" onClick={() => navigate(kind, true)}>
                     <Plus />
-                    Hinzufügen
+                    {t.add}
                   </button>
                 )}
               </div>
@@ -759,7 +754,7 @@ export function Library({
                 }
               >
                 {visible.map((item) => {
-                  const chosen = selection.includes(item);
+                  const chosen = selection.some((x) => key(x) === key(item));
                   return (
                     <article className={chosen ? "chosen" : ""} key={key(item)}>
                       <button className="tile" onClick={() => open(item)}>
@@ -767,7 +762,7 @@ export function Library({
                         {installed(item) && (active(item) || browse) && (
                           <span className="badge">
                             <CircleCheck />
-                            {active(item) ? "Aktiv" : "Installiert"}
+                            {active(item) ? t.active : t.installed}
                           </span>
                         )}
                         <span className="caption">
@@ -780,7 +775,7 @@ export function Library({
                       {browse && writable && !installed(item) && (
                         <button
                           className="pick"
-                          aria-label={item.title + " auswählen"}
+                          aria-label={t.pick.replace("{name}", item.title)}
                           aria-pressed={chosen}
                           onClick={() => toggle(item)}
                         >
@@ -793,27 +788,32 @@ export function Library({
               </div>
               {!visible.length && (!loading || source.length > 0) && (
                 <div className="nothing">
-                  {source.length
-                    ? "Keine Treffer. Ändere die Suche oder die Filter."
-                    : "Keine Dateien in dieser Ansicht."}
+                  {source.length ? t.noResults : t.empty}
                 </div>
               )}
               {selection.length > 0 && (
                 <div className="selection">
                   <button
-                    aria-label="Auswahl aufheben"
+                    aria-label={t.clear}
                     className="icon"
                     onClick={() => pick([])}
                   >
                     <X />
                   </button>
-                  <strong>{selection.length} ausgewählt</strong>
+                  <strong>
+                    {t.chosen.replace("{n}", String(selection.length))}
+                  </strong>
                   <button
                     className="primary"
-                    onClick={() => run("put", selection)}
+                    onClick={() =>
+                      run(
+                        "put",
+                        selection.map((i) => index.get(i.id) ?? i),
+                      )
+                    }
                   >
                     <Upload />
-                    Übertragen
+                    {t.transfer}
                   </button>
                 </div>
               )}
@@ -840,7 +840,7 @@ export function Library({
             <h2>{busy.title}</h2>
             <progress max="100" value={busy.n} />
             <p>{busy.n} %</p>
-            {busy.cancel && <button onClick={busy.cancel}>Abbrechen</button>}
+            {busy.cancel && <button onClick={busy.cancel}>{t.cancel}</button>}
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
-import { Wire, inspect, type Inventory } from "./serial";
+import { Problem } from "./i18n";
+import { firmwareVersion, Wire, inspect, type Inventory } from "./serial";
 import { encode, key, type Item } from "./media";
 import { checked, slug } from "./packing";
 
@@ -16,6 +17,14 @@ export class Device {
       this.snapshot = await inspect(this.wire, (n) =>
         progress(Math.round(n * 0.82)),
       );
+      if (!this.snapshot.firmware) {
+        const { settings } = await this.wire
+          .json("settings.snapshot")
+          .catch(() => ({ settings: undefined }));
+        this.snapshot.firmware = firmwareVersion(
+          (settings as { fwVersion?: unknown })?.fwVersion,
+        );
+      }
       const token = this.snapshot.flashToken;
       if (token !== undefined)
         this.flash = await inspectFlash(this.wire, token);
@@ -30,6 +39,7 @@ export class Device {
           new URLSearchParams(location.search).get("demo") === "landscape"
             ? 448
             : 368,
+        firmware: "1.84",
         ready: true,
         flashToken: 2,
         token: 1,
@@ -72,14 +82,14 @@ export class Device {
   private file(args: string, internal = false) {
     if (internal && this.wire && this.snapshot?.flashToken !== undefined)
       return this.wire.file(this.snapshot.flashToken, "flash " + args);
-    if (internal) throw Error("Interner Speicher nicht verfügbar.");
+    if (internal) throw new Problem("needFlash");
     if (this.snapshot?.token === undefined || !this.wire)
-      throw Error("USB-Dateitransfer benötigt die neue SD-Firmware.");
+      throw new Problem("old");
     return this.wire.file(this.snapshot.token, args);
   }
   find(id: string) {
     const row = this.flash?.pictures.files.find((f) => pictureId(f) === id);
-    if (!row) throw Error("Bild nicht gefunden.");
+    if (!row) throw new Problem("missing");
     return row;
   }
   async select(item: Item, reset = false, internal = false) {
@@ -101,8 +111,7 @@ export class Device {
     if (internal) {
       const row = this.find(item.id);
       const pics = this.flash!.pictures;
-      if (pics.files.length <= 1)
-        throw Error("Das letzte interne Bild bleibt als Reserve erhalten.");
+      if (pics.files.length <= 1) throw new Problem("last");
       if (this.wire) await this.file("delete " + row.handle, true);
       else {
         pics.files = pics.files.filter((f) => f !== row);
@@ -137,14 +146,13 @@ export class Device {
     internal = false,
   ) {
     const s = this.snapshot!;
-    if (internal && item.kind !== "picture")
-      throw Error("Nur Bilder sind einzeln übertragbar.");
+    if (internal && item.kind !== "picture") throw new Problem("incompatible");
     if (
       internal
         ? this.flash!.pictures.files.some((f) => pictureId(f) === item.id)
         : s.ids[item.kind].includes(item.id)
     )
-      throw Error("Bereits vorhanden.");
+      throw new Problem("exists");
     const bytes = await encode(item, s.width, signal, (n) =>
       progress(n * 0.25),
     );
@@ -178,7 +186,7 @@ export class Device {
         " " +
         bytes.length,
     );
-    if (res.size !== bytes.length) throw Error("Dateigröße stimmt nicht.");
+    if (res.size !== bytes.length) throw new Problem("invalid");
     try {
       for (let offset = 0; offset < bytes.length;) {
         signal.throwIfAborted();
@@ -187,7 +195,7 @@ export class Device {
           "data " + offset + " " + btoa(String.fromCharCode(...part)),
         );
         offset += part.length;
-        if (reply.offset !== offset) throw Error("Datenblock nicht bestätigt.");
+        if (reply.offset !== offset) throw new Problem("block");
         progress(0.25 + (0.73 * offset) / bytes.length);
       }
       signal.throwIfAborted();
@@ -222,23 +230,23 @@ export class Device {
       size <= 4 ||
       size > 1572868
     )
-      throw Error("Ungültige Dateigröße.");
+      throw new Problem("invalid");
     const bytes = new Uint8Array(size);
     try {
       for (let offset = 0; offset < size;) {
         signal.throwIfAborted();
         const { data } = await file("get " + offset);
-        if (typeof data !== "string") throw Error("Leere Antwort.");
+        if (typeof data !== "string") throw new Problem("timeout");
         const part = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
         if (part.length !== Math.min(768, size - offset))
-          throw Error("Unvollständige Datei.");
+          throw new Problem("invalid");
         bytes.set(part, offset);
         offset += part.length;
         progress(offset / size);
       }
       const check = checked(bytes.subarray(0, -4));
       if (!bytes.slice(-4).every((b, i) => b === check[size - 4 + i]))
-        throw Error("Prüfsumme falsch.");
+        throw new Problem("checksum");
       return bytes;
     } catch (e) {
       await file("abort").catch(() => {});

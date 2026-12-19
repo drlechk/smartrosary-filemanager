@@ -191,6 +191,7 @@ test("USB without SD synchronizes the RTC, lists internal media and selects by h
               Object.assign(res, {
                 ready: 0,
                 version: 0,
+                fwVersion: "1.89",
                 width: 368,
                 flashToken: 12,
                 bytes: 0,
@@ -250,6 +251,10 @@ test("USB without SD synchronizes the RTC, lists internal media and selects by h
   });
   await page.goto("/");
   await page.locator("#splashConnect").click();
+  await expect(page.locator("[data-shape]")).toHaveAttribute(
+    "data-version",
+    "1.89",
+  );
   await expect(page.locator(".deviceBar")).toContainText(
     "Stumm · Sprache 62 %",
   );
@@ -276,4 +281,35 @@ test("SD wallpaper override switches back to the internal selection", async ({
   await expect(page.locator(".tile").nth(2)).toContainText("Aktiv");
   await page.getByRole("button", { name: "SD-Karte", exact: true }).click();
   await expect(page.locator(".badge")).toHaveCount(0);
+});
+
+test("language before USB, persistence and changing language in the session", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/?demo=landscape&lang=pl");
+  await expect(page.locator("#splashConnect")).toHaveText("Połącz przez USB");
+  await expect(page.locator("#splashTools option")).toHaveCount(6);
+  await page.locator(".languagePicker").selectOption("fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("#splashConnect")).toHaveText("Connecter par USB");
+  await page.goto("/?demo=landscape");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.locator(".demo").click();
+  await page.getByLabel("Rechercher").fill("fatima");
+  for (const lang of ["en", "pt", "pl", "es", "de", "fr"]) {
+    await page.locator("header select").selectOption(lang);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(page.locator(".tile")).toHaveCount(1);
+    await expect(page.locator("footer a").nth(1)).toHaveAttribute(
+      "href",
+      new RegExp("privacy-" + lang + ".html"),
+    );
+    await expect(page.locator("[data-shape=landscape]")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(375);
+  }
+  await page.getByLabel("Déconnecter").click();
+  await expect(page.locator("#splashTools select")).toHaveValue("fr");
 });

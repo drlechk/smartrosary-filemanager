@@ -974,3 +974,45 @@ button:disabled {
     margin: 0;
   }
 }
+.languagePicker {
+  width: auto;
+  max-width: 145px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.languagePicker option {
+  color: var(--sr-ink);
+  background: var(--sr-card);
+}
+#splashTools {
+  z-index: 3;
+}
+@media (max-width: 600px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+  .tools .languagePicker {
+    max-width: 112px;
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .bar .demoTag {
+    display: none;
+  }
+  nav button,
+  .tabs button,
+  .actions button,
+  .selection button {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    min-width: 0;
+  }
+  .deviceBar span {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .deviceBar svg {
+    flex: none;
+  }
+}

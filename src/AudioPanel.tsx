@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Flash } from "./internal";
 import { audioCatalog, audioSize, type Manifest } from "./audio";
-import { errorText } from "./serial";
+import { useLanguage, errorText, fileCount } from "./i18n";
 import type { Item } from "./media";
 export function AudioPanel({
   audio,
@@ -18,10 +18,17 @@ export function AudioPanel({
   tones: Item[];
   active: string;
 }) {
+  const { lang, t } = useLanguage();
+  const label = (v: Manifest["items"][number]) =>
+    new Intl.DisplayNames(lang, { type: "language" }).of(v.language) +
+    " · " +
+    v.voice.replace(" Multilingual", "") +
+    " · " +
+    (v.backend === "omnivoice" ? "OmniVoice" : "Chatterbox");
   const [catalog, set] = useState<Manifest>(),
     [id, voice] = useState(""),
     [selected, select] = useState<number[]>([]),
-    [error, warn] = useState(""),
+    [error, warn] = useState<unknown>(null),
     [confirm, ask] = useState(false);
   useEffect(() => {
     let mounted = true;
@@ -36,7 +43,7 @@ export function AudioPanel({
           select(c.preselected);
         }
       })
-      .catch((e) => warn(errorText(e)));
+      .catch((e) => warn(e));
     return () => {
       mounted = false;
     };
@@ -49,23 +56,18 @@ export function AudioPanel({
     chosen.length <= 3 &&
     chosen.reduce((n, t) => n + t.blocks, 0) <= (item?.themeBlocks ?? 0);
   const kb = (size: number) =>
-    new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(
+    new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(
       size / 1024,
     ) + " KiB";
   return (
     <div className="audioPanel">
       <div className="hint">
-        audio-rosary · {kb(audioSize)} · {audio.files.length} Dateien
-        {active && (
-          <p>
-            Die SD-Stimme „{active}“ hat Vorrang. Wähle auf der SD-Karte
-            „Interne Stimme verwenden“, um die neue Stimme zu hören.
-          </p>
-        )}
+        audio-rosary · {kb(audioSize)} · {fileCount(audio.files.length, lang)}
+        {active && <p>{t.priority.replace("{name}", active)}</p>}
       </div>
       <details open>
-        <summary>Installierte Audiodateien</summary>
-        {!audio.mounted && <p>Die Audiopartition ist nicht eingehängt.</p>}
+        <summary>{t.audioFiles}</summary>
+        {!audio.mounted && <p>{t.unmounted}</p>}
         <ul>
           {audio.files
             .toSorted((a, b) => a.name.localeCompare(b.name))
@@ -77,27 +79,26 @@ export function AudioPanel({
             ))}
         </ul>
       </details>
-      <h2>Audiopartition ersetzen</h2>
-      <p>
-        Wähle eine Stimme und bis zu drei Hinweistöne. Die Dateien werden als
-        gemeinsames Paket installiert.
-      </p>
-      {error && <p role="alert">{error}</p>}
+      <h2>{t.replace}</h2>
+      <p>{t.selectPack}</p>
+      {error != null && <p role="alert">{errorText(error, t)}</p>}
       {catalog && item && (
         <>
           <fieldset disabled={confirm}>
             <label>
-              Sprachpaket
+              {t.voicePack}
               <select value={id} onChange={(e) => voice(e.target.value)}>
                 {catalog.items.map((v) => (
                   <option key={v.id} value={v.id}>
-                    {v.label}
+                    {label(v)}
                   </option>
                 ))}
               </select>
             </label>
             {preview && <audio controls preload="none" src={preview} />}
-            <h3>Hinweistöne · {selected.length} von 3</h3>
+            <h3>
+              {t.tone} · {selected.length} / 3
+            </h3>
             <div className="toneChoice">
               {catalog.themes.map((t) => {
                 const checked = selected.includes(t.id);
@@ -117,7 +118,7 @@ export function AudioPanel({
                           )
                         }
                       />
-                      {t.names.de}
+                      {t.names[lang] ?? t.names.en ?? t.names.de}
                     </label>
                     {sample && <audio controls preload="none" src={sample} />}
                   </div>
@@ -125,24 +126,18 @@ export function AudioPanel({
               })}
             </div>
           </fieldset>
-          {!fits && (
-            <p role="alert">
-              Wähle ein bis drei Klangthemen, die in das Paket passen.
-            </p>
-          )}
+          {!fits && <p role="alert">{t.fits}</p>}
           {confirm ? (
             <div className="hint" role="alert">
-              <strong>{item.label}</strong>
-              <p>{chosen.map((t) => t.names.de).join(" · ")}</p>
+              <strong>{label(item)}</strong>
               <p>
-                Die bisherige interne Stimme und alle internen Hinweistöne
-                werden überschrieben. Bilder, Einstellungen und SD-Karte bleiben
-                erhalten. USB bis zum Abschluss angeschlossen lassen. Bei einer
-                Unterbrechung kann eine erneute Audioinstallation erforderlich
-                sein. Anschließend den Rosary neu verbinden.
+                {chosen
+                  .map((t) => t.names[lang] ?? t.names.en ?? t.names.de)
+                  .join(" · ")}
               </p>
+              <p>{t.warning}</p>
               <div className="actions">
-                <button onClick={() => ask(false)}>Abbrechen</button>
+                <button onClick={() => ask(false)}>{t.cancel}</button>
                 <button
                   className="danger"
                   onClick={() => {
@@ -150,9 +145,7 @@ export function AudioPanel({
                     install(catalog, id, selected);
                   }}
                 >
-                  {demo
-                    ? "Austausch simulieren"
-                    : "Jetzt Audiopartition überschreiben"}
+                  {demo ? t.simulate : t.overwrite}
                 </button>
               </div>
             </div>
@@ -162,7 +155,7 @@ export function AudioPanel({
               disabled={!fits}
               onClick={() => ask(true)}
             >
-              Paket überprüfen
+              {t.review}
             </button>
           )}
         </>

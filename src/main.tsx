@@ -1,20 +1,54 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Moon, Sun, Unplug, Usb } from "lucide-react";
 import scenery from "./splash.html?raw";
 import halo from "./halo.svg?raw";
-import { Wire, errorText, type Inventory } from "./serial";
+import { Wire, type Inventory } from "./serial";
 import { Device } from "./device";
 import { Library } from "./Library";
 import "./style.css";
 
+import {
+  Locale,
+  useLanguage,
+  languageOf,
+  initialLanguage,
+  rememberLanguage,
+  languages,
+  errorText,
+  type Lang,
+} from "./i18n";
+function LanguagePicker({ change }: { change: (lang: Lang) => void }) {
+  const { lang, t } = useLanguage();
+  return (
+    <select
+      className="languagePicker"
+      aria-label={t.language}
+      value={lang}
+      onChange={(e) => {
+        const next = languageOf(e.target.value);
+        if (next) {
+          rememberLanguage(next);
+          change(next);
+        }
+      }}
+    >
+      {Object.entries(languages).map(([code, name]) => (
+        <option key={code} value={code} lang={code}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+}
 function Theme() {
+  const { t } = useLanguage();
   const [dark, toggle] = useState(
     document.documentElement.dataset.srTheme === "dark",
   );
   return (
     <button
-      aria-label={dark ? "Helles Design" : "Dunkles Design"}
+      aria-label={dark ? t.light : t.dark}
       className="icon"
       onClick={() => {
         document.documentElement.dataset.srTheme = dark ? "light" : "dark";
@@ -26,18 +60,19 @@ function Theme() {
   );
 }
 function Footer() {
+  const { lang, t } = useLanguage();
   const stamp = new Date(document.lastModified);
   return (
     <footer className="footer">
       <Links />
       <div id="deployInfo" className="deploy-info">
         {import.meta.env.DEV ? (
-          "Lokale Vorschau"
+          t.local
         ) : (
           <>
-            Letztes Deploy ·{" "}
+            {t.deploy} ·{" "}
             <time dateTime={stamp.toISOString()}>
-              {stamp.toLocaleString("de-DE", {
+              {stamp.toLocaleString(lang, {
                 dateStyle: "medium",
                 timeStyle: "short",
               })}
@@ -49,17 +84,44 @@ function Footer() {
   );
 }
 function Links() {
+  const { lang, t } = useLanguage();
   return (
     <span className="sr-project-links">
-      <a href="https://drlechk.github.io/smartrosary/de.html">Smart Rosary</a>
-      <a href="https://drlechk.github.io/smartrosary/privacy-de.html">
-        Datenschutz
+      <a href={"https://drlechk.github.io/smartrosary/" + lang + ".html"}>
+        Smart Rosary
       </a>
-      <a href="https://drlechk.github.io/smartrosary/about-de.html">Über uns</a>
+      <a
+        href={"https://drlechk.github.io/smartrosary/privacy-" + lang + ".html"}
+      >
+        {t.privacy}
+      </a>
+      <a href={"https://drlechk.github.io/smartrosary/about-" + lang + ".html"}>
+        {t.about}
+      </a>
     </span>
   );
 }
 function App() {
+  const [lang, setLang] = useState(initialLanguage);
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  return (
+    <Locale.Provider value={lang}>
+      <Manager change={setLang} />
+    </Locale.Provider>
+  );
+}
+function Manager({ change }: { change: (lang: Lang) => void }) {
+  const { t } = useLanguage();
+  const picker = (
+    <LanguagePicker
+      change={(next) => {
+        setError("");
+        change(next);
+      }}
+    />
+  );
   const [session, start] = useState<{ device: Device; info: Inventory }>();
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
@@ -87,8 +149,7 @@ function App() {
       const wire = demo
         ? undefined
         : await Wire.open(() => {
-            if (generation.current === id)
-              disconnect("Die USB-Verbindung wurde getrennt.");
+            if (generation.current === id) disconnect("lost");
           });
       if (id !== generation.current) {
         await wire?.close();
@@ -101,20 +162,21 @@ function App() {
       });
       if (id === generation.current) start({ device, info });
     } catch (e) {
-      if (id === generation.current) disconnect(errorText(e));
+      if (id === generation.current) disconnect(errorText(e, t));
     }
   }
   if (!session)
     return (
       <section
         role="region"
-        aria-label="Smart Rosary verbinden"
+        aria-label={t.connectTitle}
         id="dashboardSplash"
         data-phase="connect"
       >
         <div className="art" dangerouslySetInnerHTML={{ __html: scenery }} />
         <div id="splashTools">
           <Theme />
+          {picker}
         </div>
         <div className="splash-center">
           <div className="splash-mark">
@@ -128,26 +190,21 @@ function App() {
               <>
                 <button id="splashConnect" onClick={() => connect()}>
                   <Usb />
-                  Über USB verbinden
+                  {t.connect}
                 </button>
                 <p id="splashStatus" role="status">
-                  {error ||
-                    ("serial" in navigator
-                      ? "Schließe deinen Rosary per USB-C an und wähle den USB-Port des Geräts."
-                      : "Für USB öffne diese Seite in Chrome oder Edge auf einem Computer.")}
+                  {(error === "lost" ? t.lost : error) ||
+                    ("serial" in navigator ? t.help : t.browser)}
                 </p>
                 <button className="demo" onClick={() => connect(true)}>
-                  Demo ohne Gerät öffnen
+                  {t.demo}
                 </button>
               </>
             ) : (
               <>
                 <progress max={100} value={progress} />
                 <div role="status">
-                  {progress > 0
-                    ? "Speicher wird eingelesen"
-                    : "Warte auf USB-Verbindung"}{" "}
-                  · {progress} %
+                  {progress > 0 ? t.reading : t.waiting} · {progress} %
                 </div>
               </>
             )}
@@ -167,9 +224,10 @@ function App() {
           {!session.device.wire && <b className="demoTag">Demo</b>}
           <div className="tools">
             <Theme />
-            <button onClick={() => disconnect()} aria-label="Trennen">
+            {picker}
+            <button onClick={() => disconnect()} aria-label={t.disconnect}>
               <Unplug />
-              <span>Trennen</span>
+              <span>{t.disconnect}</span>
             </button>
           </div>
         </div>

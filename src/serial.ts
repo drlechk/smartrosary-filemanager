@@ -1,20 +1,20 @@
+import { Problem, type Messages } from "./i18n";
 import { z } from "zod";
 type Packet = Record<string, unknown>;
-const errors: Record<string, string> = {
-  last_wallpaper: "Das letzte interne Bild bleibt als Reserve erhalten.",
-  full: "Zu wenig freier Speicher.",
-  device_busy: "Schließe den SD-Dialog auf dem Gerät.",
-  card_changed: "Karte gewechselt. Bitte neu verbinden.",
-  invalid_media: "Datei beschädigt oder nicht passend.",
-  exists: "Diese Datei ist bereits vorhanden.",
-  save_failed:
-    "Speichern fehlgeschlagen. Prüfe den freien Speicher und die Karte.",
-  expired: "Die Übertragung ist abgelaufen.",
-  io: "Speicherzugriff fehlgeschlagen.",
-  memory: "Arbeitsspeicher reicht nicht aus.",
-  missing: "Die Datei ist nicht mehr vorhanden.",
-  limit: "Das Medienlimit ist erreicht.",
-  invalid_command: "Diese Firmware unterstützt keine SD-Verwaltung.",
+const errors: Record<string, keyof Messages> = {
+  last_wallpaper: "last",
+  full: "full",
+  device_busy: "busy",
+  card_changed: "changed",
+  invalid_media: "invalid",
+  exists: "exists",
+  save_failed: "failedSave",
+  expired: "expired",
+  io: "io",
+  memory: "memory",
+  missing: "missing",
+  limit: "limit",
+  invalid_command: "unsupported",
 };
 export class Wire {
   private reader: ReadableStreamDefaultReader<Uint8Array>;
@@ -34,15 +34,12 @@ export class Wire {
     void this.pump();
   }
   static async open(lost: () => void) {
-    if (!navigator.serial)
-      throw Error("Bitte nutze Chrome oder Edge auf einem Computer.");
+    if (!navigator.serial) throw new Problem("browser");
     const port = await navigator.serial.requestPort();
     try {
       await port.open({ baudRate: 115200, bufferSize: 16384 });
     } catch {
-      throw Error(
-        "USB-Port belegt oder nicht erreichbar. Schließe Rosary Lab und den seriellen Monitor.",
-      );
+      throw new Problem("portBusy");
     }
     return new Wire(port, lost);
   }
@@ -82,13 +79,13 @@ export class Wire {
   async close() {
     if (this.closed) return;
     this.closed = true;
-    this.pending?.finish(undefined, Error("USB-Verbindung getrennt."));
+    this.pending?.finish(undefined, new Problem("lost"));
     await Promise.allSettled([this.reader.cancel(), this.writer.abort()]);
     this.writer.releaseLock();
     await this.port.close().catch(() => {});
   }
   async releaseForFlash() {
-    if (this.closed) throw Error("USB-Verbindung getrennt.");
+    if (this.closed) throw new Problem("lost");
     await this.close();
     return this.port;
   }
@@ -106,15 +103,10 @@ export class Wire {
     match: (p: Packet) => boolean,
     timeout = 5000,
   ): Promise<Packet> {
-    if (this.closed || this.pending)
-      throw Error("USB-Verbindung unterbrochen oder belegt.");
+    if (this.closed || this.pending) throw new Problem("portBusy");
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
-        () =>
-          finish(
-            undefined,
-            Error("Keine Antwort. Prüfe USB-Port und SD-Firmware."),
-          ),
+        () => finish(undefined, new Problem("timeout")),
         timeout,
       );
       const finish = (p?: Packet, error?: Error) => {
@@ -124,17 +116,13 @@ export class Wire {
         if (p?.ok === true) resolve(p);
         else
           reject(
-            error ??
-              Error(
-                errors[String(p?.error)] ??
-                  "Rosary meldet einen Fehler (" + String(p?.error) + ").",
-              ),
+            error ?? new Problem(errors[String(p?.error)] ?? "rosaryError"),
           );
       };
       this.pending = { match, finish };
       this.writer
         .write(new TextEncoder().encode(line + "\n"))
-        .catch(() => finish(undefined, Error("USB-Schreibfehler.")));
+        .catch(() => finish(undefined, new Problem("writeError")));
     });
   }
   json(cmd: string, params: Packet = {}) {
@@ -174,18 +162,22 @@ const status = z.object({
   total: count.optional(),
   free: count.optional(),
   usbFiles: count.optional(),
+  fwVersion: z.string().optional(),
   flashToken: count.optional(),
 });
+export function firmwareVersion(x: unknown) {
+  return typeof x === "string" &&
+    /^v?\d+(?:\.\d+){1,3}(?:[-+][\w.-]{1,22})?$/.test(x)
+    ? x.replace(/^v/, "")
+    : undefined;
+}
 export async function inspect(
   wire: Pick<Wire, "json">,
   progress: (n: number) => void,
 ) {
   const read = async () => status.parse(await wire.json("sd.get"));
   const s = await read();
-  if (!s.ready && s.flashToken === undefined)
-    throw Error(
-      "SD-Karte nicht bereit. Lege sie ein und richte sie am Rosary ein. Danach erneut verbinden.",
-    );
+  if (!s.ready && s.flashToken === undefined) throw new Problem("noCard");
   progress(10);
   let left = 0;
   async function list(type: "voices" | "pictures") {
@@ -196,13 +188,12 @@ export async function inspect(
         .max(10)
         .parse((await wire.json("sd." + type, { page })).ids);
       if (part.length !== Math.min(10, s[type] - ids.length))
-        throw Error("Dateiliste unvollständig. Bitte erneut einlesen.");
+        throw new Problem("incomplete");
       ids.push(...part);
       left += part.length;
       progress(Math.round(10 + (80 * left) / (s.voices + s.pictures)));
     }
-    if (new Set(ids).size !== ids.length)
-      throw Error("Doppelte Datei in der Liste.");
+    if (new Set(ids).size !== ids.length) throw new Problem("format");
     return ids;
   }
   const voice = await list("voices"),
@@ -217,10 +208,11 @@ export async function inspect(
     final.ready !== s.ready ||
     s.flashToken !== final.flashToken
   )
-    throw Error("Karte wurde beim Einlesen verändert. Bitte erneut verbinden.");
+    throw new Problem("rereadChanged");
   progress(100);
   return {
     width: s.width,
+    firmware: firmwareVersion(s.fwVersion),
     ready: !!s.ready,
     flashToken: s.flashToken,
     bytes: s.total ?? s.bytes,
@@ -233,18 +225,10 @@ export async function inspect(
       tone: String(final.soundTheme).padStart(2, "0"),
     },
     warning: s.limited
-      ? "Dateiliste am Gerät begrenzt."
+      ? ("limited" as const)
       : s.error
-        ? "Einige Dateien sind nicht lesbar."
-        : "",
+        ? ("unreadable" as const)
+        : ("" as const),
   };
 }
 export type Inventory = Awaited<ReturnType<typeof inspect>>;
-
-export function errorText(error: unknown) {
-  if (error instanceof DOMException && error.name === "NotFoundError")
-    return "Kein USB-Port ausgewählt.";
-  if (error instanceof Error && error.name === "ZodError")
-    return "Unerwartetes Datenformat. Bitte prüfe die Firmware und lies die Karte erneut ein.";
-  return error instanceof Error ? error.message : "Bitte versuche es erneut.";
-}

@@ -5,8 +5,9 @@
     "test": "vitest run",
     "dev": "vite --host 127.0.0.1 --port 5187 --strictPort",
     "build": "tsc --noEmit && vite build",
-    "e2e": "playwright test",
-    "preview": "vite preview --host 127.0.0.1 --port 5188 --strictPort"
+    "e2e": "npm run build:device && playwright test",
+    "preview": "vite preview --host 127.0.0.1 --port 5188 --strictPort",
+    "build:device": "node scripts/build-device.mjs"
   },
   "type": "module",
   "private": true,

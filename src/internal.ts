@@ -1,3 +1,4 @@
+import { Problem } from "./i18n";
 import { z } from "zod";
 import type { Wire } from "./serial";
 const size = z.number().int().nonnegative();
@@ -31,7 +32,7 @@ export async function inspectFlash(wire: Wire, token: number): Promise<Flash> {
     pictures.used > pictures.total ||
     new Set(pictures.files.map(pictureId)).size !== pictures.files.length
   )
-    throw Error("Interne Bilder konnten nicht eindeutig gelesen werden.");
+    throw new Problem("format");
   const audio = sounds.parse(await wire.file(token, "flash audio"));
   return { pictures, audio };
 }

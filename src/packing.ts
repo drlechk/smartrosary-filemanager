@@ -1,3 +1,4 @@
+import { Problem } from "./messages";
 // Adapted from smartrosary-dashboard/js/sd-package.js. Keep in sync with SdFormat.h.
 import type { Voice, Tone } from "./media";
 type Read = (url: string) => Promise<Uint8Array<ArrayBuffer>>;
@@ -21,8 +22,7 @@ export function checked(data: Uint8Array) {
   return bytes;
 }
 export function slug(value: string) {
-  if (!/^[a-z0-9_-]{1,32}$/.test(value))
-    throw Error("Invalid media identifier");
+  if (!/^[a-z0-9_-]{1,32}$/.test(value)) throw new Problem("invalid");
   return value;
 }
 
@@ -49,11 +49,11 @@ export function duration(data: Uint8Array) {
       continue;
     }
     const size = rate * 3 + ((b >> 1) & 1);
-    if (pos + size > data.length) throw Error("Short MP3 frame");
+    if (pos + size > data.length) throw new Problem("invalid");
     frames++;
     pos += size;
   }
-  if (!frames || frames > 25000) throw Error("Unsupported MP3");
+  if (!frames || frames > 25000) throw new Problem("invalid");
   return frames * 24;
 }
 
@@ -75,9 +75,9 @@ export async function packVoice(
           ) ||
           !clip.file.endsWith("/" + id + ".mp3")
         )
-          throw Error("Missing clip " + id);
+          throw new Problem("missing", " (" + id + ")");
         const bytes = await read(audio + clip.file);
-        if (bytes.length !== clip.bytes) throw Error("Unexpected clip size");
+        if (bytes.length !== clip.bytes) throw new Problem("invalid");
         const header = new Uint8Array(12);
         header.set(utf8.encode(id));
         const view = new DataView(header.buffer);
@@ -92,7 +92,7 @@ export async function packVoice(
     }
     progress(chunks.length / 2, clipIds.length);
   }
-  if (size > 1536 * 1024) throw Error("Voice too large");
+  if (size > 1536 * 1024) throw new Problem("tooLarge");
   const data = new Uint8Array(size);
   data.set(utf8.encode("SRV1"));
   let offset = 4;
@@ -109,19 +109,19 @@ export async function packTheme(theme: Tone, read: Read) {
     !/^\d{2}$/.test(file) ||
     theme.path !== "audio/themes/tone" + file + ".bin"
   )
-    throw Error("Invalid theme");
+    throw new Problem("invalid");
   const bytes = await read(installer + theme.path);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const hex = Array.from(new Uint8Array(hash), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
-  if (hex !== theme.sha256) throw Error("Theme checksum");
+  if (hex !== theme.sha256) throw new Problem("checksum");
   return checked(bytes);
 }
 
 export function pixels(rgba: Uint8ClampedArray, w: number, h: number) {
   if (![368, 448].includes(w) || w + h !== 816 || rgba.length !== w * h * 4)
-    throw Error("Wallpaper dimensions");
+    throw new Problem("invalid");
   const bytes = new Uint8Array(4 + w * h * 2);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, 4 | (w << 10) | (h << 21), true);

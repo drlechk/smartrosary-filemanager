@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { z } from "zod";
 import type { Device } from "./device";
-import { errorText } from "./serial";
+import { useLanguage, errorText, Problem } from "./i18n";
 const percent = z.number().int().min(0).max(100);
 const schema = z.object({
   soc: z.number().int(),
@@ -22,14 +22,6 @@ const schema = z.object({
   volume: percent.optional(),
   feedbackVolume: percent.optional(),
 });
-const timeFormat = new Intl.DateTimeFormat("de-DE", {
-  timeStyle: "medium",
-  timeZone: "Europe/Berlin",
-});
-const dateFormat = new Intl.DateTimeFormat("de-DE", {
-  dateStyle: "medium",
-  timeZone: "Europe/Berlin",
-});
 const now = () => Math.floor(Date.now() / 1000);
 export function DeviceBar({
   device,
@@ -38,8 +30,17 @@ export function DeviceBar({
   device: Device;
   paused: boolean;
 }) {
+  const { lang, t } = useLanguage();
+  const timeFormat = new Intl.DateTimeFormat(lang, {
+    timeStyle: "medium",
+    timeZone: "Europe/Berlin",
+  });
+  const dateFormat = new Intl.DateTimeFormat(lang, {
+    dateStyle: "medium",
+    timeZone: "Europe/Berlin",
+  });
   const [data, set] = useState<z.infer<typeof schema> & { sampled: number }>();
-  const [error, warn] = useState(""),
+  const [error, warn] = useState<unknown>(null),
     [tick, advance] = useState(now),
     [sync, inc] = useState(0),
     [saving, save] = useState(false);
@@ -63,7 +64,7 @@ export function DeviceBar({
               powered: true,
               muted: false,
               volume: 60,
-              feedbackVolume: 25,
+              feedbackVolume: 70,
             },
       );
     async function poll() {
@@ -77,16 +78,15 @@ export function DeviceBar({
             await device.wire.json("device.time.set", { epoch: now() });
             status = await read();
             if (Math.abs(status.rtc - now()) > 3)
-              throw Error("Gerätezeit konnte nicht bestätigt werden.");
+              throw new Problem("clockError");
           }
         }
         if (!stopped) {
           set({ ...status, sampled: now() });
-          warn("");
+          warn(null);
         }
       } catch (e) {
-        if (!stopped)
-          warn("Gerätestatus oder Uhrzeit nicht bestätigt. " + errorText(e));
+        if (!stopped) warn(e);
       } finally {
         if (!stopped) {
           save(false);
@@ -105,42 +105,42 @@ export function DeviceBar({
       ? new Date((data.rtc + tick - data.sampled) * 1000)
       : null;
   return (
-    <div className="deviceBar" aria-label="Gerätestatus">
+    <div className="deviceBar" aria-label={t.deviceStatus}>
       {data && (
         <>
           <span>
             {data.charging ? <BatteryCharging /> : <BatteryMedium />}
             {data.soc >= 0 && data.soc <= 100 ? data.soc + " %" : "–"} ·{" "}
-            {data.charging
-              ? "Wird geladen"
-              : data.powered
-                ? "USB-Strom"
-                : "Akkubetrieb"}
+            {data.charging ? t.charging : data.powered ? t.usbPower : t.battery}
           </span>
           <span>
             <CalendarDays />
-            {dt ? dateFormat.format(dt) : "Datum fehlt"}
+            {dt ? dateFormat.format(dt) : t.noDate}
           </span>
-          <span title="Gerätezeit · MEZ/MESZ">
+          <span title={t.time}>
             <Clock3 />
             {dt ? timeFormat.format(dt) : "–"}
           </span>
           <span>
             {data.muted ? <VolumeX /> : <Volume2 />}
-            {data.muted ? "Stumm" : "Ton an"}
+            {data.muted ? t.muted : t.sound}
             {data.volume !== undefined
-              ? " · Sprache " + data.volume + " %"
+              ? " · " + t.speech + " " + data.volume + " %"
               : ""}
           </span>
           {data.feedbackVolume !== undefined && (
             <span>
               <BellRing />
-              Hinweise {data.feedbackVolume} %
+              {t.cues} {data.feedbackVolume} %
             </span>
           )}
         </>
       )}
-      {error && <small role="alert">{error}</small>}
+      {error != null && (
+        <small role="alert">
+          {t.statusError} {errorText(error, t)}
+        </small>
+      )}
       <button
         disabled={paused || saving}
         onClick={() => {
@@ -149,7 +149,7 @@ export function DeviceBar({
         }}
       >
         <RefreshCw />
-        {saving ? "Synchronisiere …" : "Uhr stellen"}
+        {saving ? t.sync : t.clock}
       </button>
     </div>
   );

@@ -1,6 +1,6 @@
 # Smart Rosary File Manager
 
-Lokales Werkzeug für den rechteckigen Waveshare ESP32-S3-Touch-AMOLED 1.8 V2 im Hoch- und Querformat. Die deutsche Oberfläche nutzt React, TypeScript, Vite und Zod.
+Lokales Werkzeug für den rechteckigen Waveshare ESP32-S3-Touch-AMOLED 1.8 V2 im Hoch- und Querformat. Die USB-Oberfläche nutzt React, TypeScript, Vite und Zod. Die Sprache lässt sich schon auf dem [Verbindungsbildschirm](docs/connect.jpg) wählen. Deutsch, Polnisch, Englisch, Französisch, Spanisch und Portugiesisch stehen zur Verfügung. Ein Sprachwechsel lässt die Verbindung bestehen. Der URL-Parameter `?lang=pl` hat Vorrang vor der gespeicherten Auswahl und der Browsersprache.
 
 ## Start
 
@@ -21,6 +21,17 @@ npm run dev
 4. Über **Mediathek** eine Vorschau öffnen oder mit **+** mehrere Dateien auswählen und **Übertragen** drücken. Vorhandene Dateien bleiben erhalten. Bei einem Abbruch bleiben bereits bestätigte Dateien installiert. Die aktuelle Datei erneut auswählen. Während des Speicherns Strom und Karte verbunden lassen.
 5. Unter **Auf der Karte** eine Datei öffnen, aktivieren, als Rosary-Datei sichern oder einzeln löschen. Das Löschen erfordert eine Bestätigung. Bilder und Hörproben sind Katalogvorschauen anhand der Kennung. **Sichern** liest die tatsächlichen Kartendaten samt Prüfsumme. Die aktive Stimme und das Bild lassen sich wieder auf den internen Standard zurückstellen.
 6. Bei einem Kartenwechsel neu verbinden. **Trennen** gibt die Schnittstelle für PlatformIO frei.
+
+Die linke Vorschau zeigt die vom Gerät gemeldete Firmware-Version unter dem Schriftzug auf dem Display. Zum leichteren Lesen mit der Maus über das Gerät fahren. Ohne Versionsangabe bleibt die Zeile leer.
+
+## Lokaler WLAN-Zugang im Entwicklungszweig
+
+Die rechteckigen Modelle können eine kompakte Oberfläche direkt aus der Firmware bereitstellen. Im File Manager einmal `npm ci` ausführen. `npm run build:device` erstellt die eigenständige Seite in `dist-device/index.html.gz`. Der Firmware-Bau verwendet dasselbe Skript mit einem eigenen Ausgabeordner. Die GitHub-Pages-Seite bleibt die USB-Variante.
+
+1. Im Gerätemenü vor der SD-Karte **Offenes WLAN** einschalten. Das Netz über den QR-Code oder über den angezeigten Namen wählen und auch ohne Internet verbunden bleiben.
+2. Im Browser `http://192.168.4.1/` öffnen und die vierstellige PIN vom Gerät eingeben. Nur in vertrauter Umgebung verwenden. WLAN und HTTP sind unverschlüsselt, auch die PIN ist mitlesbar.
+3. Bilder als PNG oder JPEG werden mittig auf das Displayformat zugeschnitten. Für gespeicherte Dateien das passende Format wählen. Hochformat verwendet `.srp`, Querformat `.srl`, Sprachpakete `.srv` und Hinweistöne `.srt`. Den zweistelligen Dateinamen eines gesicherten Tons beibehalten. Die interne Audiopartition wird ausschließlich über USB ersetzt.
+4. Über **Trennen** abmelden und das WLAN am Gerät ausschalten. Ohne verbundenen WLAN-Client endet der Hotspot standardmäßig nach 60 Sekunden. Solange das Telefon noch im WLAN ist, läuft dieser Timer nicht.
 
 ## Speicher und Gerätestatus
 

@@ -1,3 +1,4 @@
+import { Problem, messages, type Messages } from "./i18n";
 import { z } from "zod";
 import type { Wire } from "./serial";
 import type { ESPLoader } from "esptool-js";
@@ -17,6 +18,9 @@ const manifest = z.object({
       z.object({
         id: z.string(),
         label: z.string(),
+        language: z.string(),
+        voice: z.string(),
+        backend: z.string(),
         size: z.literal(audioSize),
         themeBlocks: z.number().int().positive(),
         path: z
@@ -31,7 +35,7 @@ const manifest = z.object({
     z.object({
       id,
       blocks: z.number().int().positive(),
-      names: z.object({ de: z.string() }),
+      names: z.record(z.string(), z.string()),
       path: z.string().regex(/^audio\/themes\/tone\d\d\.bin$/),
       sha256,
     }),
@@ -44,7 +48,7 @@ async function request(path: string) {
     referrerPolicy: "no-referrer",
     signal: AbortSignal.timeout(45000),
   });
-  if (!response.ok) throw Error("Audiopaket nicht verfügbar.");
+  if (!response.ok) throw new Problem("audioUnavailable");
   return response;
 }
 export async function audioCatalog() {
@@ -62,8 +66,7 @@ async function checked(entry: { path: string; sha256: string }) {
   const data = new Uint8Array(
     await (await request(base + entry.path)).arrayBuffer(),
   );
-  if ((await hash(data)) !== entry.sha256)
-    throw Error("Prüfsumme des Audiopakets stimmt nicht.");
+  if ((await hash(data)) !== entry.sha256) throw new Problem("checksum");
   return data;
 }
 export async function prepareAudio(
@@ -80,10 +83,9 @@ export async function prepareAudio(
     chosen.length !== selection.length ||
     chosen.reduce((n, t) => n + t.blocks, 0) > voice.themeBlocks
   )
-    throw Error("Wähle ein bis drei passende Klangthemen.");
+    throw new Problem("fits");
   const data = await checked(voice);
-  if (data.length !== audioSize)
-    throw Error("Falsche Größe der Audiopartition.");
+  if (data.length !== audioSize) throw new Problem("invalid");
   if (
     c.preselected.length === chosen.length &&
     c.preselected.every((i) => selection.includes(i))
@@ -98,8 +100,7 @@ export async function prepareAudio(
   api._initialize();
   const mem = new Uint8Array(api.memory.buffer);
   mem.set(data, api.audio_image());
-  const invalid = () =>
-    Error("Klangthemen konnten nicht in das Paket geschrieben werden.");
+  const invalid = () => new Problem("toneWrite");
   if (api.mount_audio()) throw invalid();
   const filename = (i: number) =>
     mem.set(
@@ -129,14 +130,15 @@ export async function replaceAudio(
   loader: Pick<ESPLoader, "readFlash" | "writeFlash" | "chip">,
   data: Uint8Array,
   progress: Progress,
+  t: Messages = messages.de,
 ) {
   if (loader.chip.CHIP_NAME !== "ESP32-S3" || data.length !== audioSize)
-    throw Error("Gerät oder Paket nicht kompatibel.");
+    throw new Problem("incompatible");
   const table = await loader.readFlash(0x8000, 4096);
   if ((await hash(table.slice(0, 3072))) !== tableHash)
-    throw Error("Unbekannte Partitionstabelle. Es wurde nichts geschrieben.");
+    throw new Problem("layout");
   const expected = await hash(data);
-  progress("Audiopartition schreiben", 15);
+  progress(t.writing, 15);
   await loader.writeFlash({
     fileArray: [{ address, data }],
     flashMode: "keep",
@@ -145,21 +147,18 @@ export async function replaceAudio(
     eraseAll: false,
     compress: true,
     reportProgress: (_, done, total) =>
-      progress(
-        "Audiopartition schreiben",
-        15 + Math.round((60 * done) / total),
-      ),
+      progress(t.writing, 15 + Math.round((60 * done) / total)),
   });
   const saved = await loader.readFlash(address, audioSize, (_, done, total) =>
-    progress("Audiopartition prüfen", 75 + Math.round((25 * done) / total)),
+    progress(t.checking, 75 + Math.round((25 * done) / total)),
   );
-  if ((await hash(saved)) !== expected)
-    throw Error("Prüfung fehlgeschlagen. Audiopaket erneut installieren.");
+  if ((await hash(saved)) !== expected) throw new Problem("verify");
 }
 export async function flashAudio(
   wire: Wire,
   data: Uint8Array,
   progress: Progress,
+  t: Messages = messages.de,
 ) {
   const { ESPLoader, Transport } = await import("esptool-js");
   const port = await wire.releaseForFlash();
@@ -170,9 +169,9 @@ export async function flashAudio(
     romBaudrate: 115200,
   });
   try {
-    progress("USB-Bootloader verbinden", 10);
+    progress(t.boot, 10);
     await loader.main();
-    await replaceAudio(loader, data, progress);
+    await replaceAudio(loader, data, progress, t);
   } finally {
     await loader.after("hard_reset").catch(() => {});
     await transport.disconnect().catch(() => {});
