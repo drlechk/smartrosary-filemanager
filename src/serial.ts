@@ -1,4 +1,5 @@
 import { Problem, type Messages } from "./i18n";
+import { readArchive } from "./archive";
 import { z } from "zod";
 type Packet = Record<string, unknown>;
 const errors: Record<string, keyof Messages> = {
@@ -162,6 +163,7 @@ const status = z.object({
   total: count.optional(),
   free: count.optional(),
   usbFiles: count.optional(),
+  archive: count.optional(),
   fwVersion: z.string().optional(),
   flashToken: count.optional(),
 });
@@ -172,7 +174,7 @@ export function firmwareVersion(x: unknown) {
     : undefined;
 }
 export async function inspect(
-  wire: Pick<Wire, "json">,
+  wire: Pick<Wire, "json"> & Partial<Pick<Wire, "file">>,
   progress: (n: number) => void,
 ) {
   const read = async () => status.parse(await wire.json("sd.get"));
@@ -201,6 +203,18 @@ export async function inspect(
   const tone = Array.from({ length: 32 }, (_, i) => i)
     .filter((i) => s.tones & (1 << i))
     .map((n) => String(n).padStart(2, "0"));
+  const archive =
+    s.archive === 1 &&
+    s.ready &&
+    s.usbFiles === 1 &&
+    s.card !== undefined &&
+    wire.file
+      ? await readArchive((cmd) => wire.file!(s.card!, cmd), s.width, {
+          voice,
+          picture,
+          tone,
+        })
+      : undefined;
   const final = await read();
   if (
     final.version !== s.version ||
@@ -218,6 +232,7 @@ export async function inspect(
     bytes: s.total ?? s.bytes,
     free: s.free,
     token: s.usbFiles === 1 ? s.card : undefined,
+    archive,
     ids: { voice, picture, tone },
     active: {
       voice: final.voice,

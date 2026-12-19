@@ -1,4 +1,12 @@
 {
+  "archive": "Arquivo",
+  "archiveAction": "Arquivar",
+  "enableAsset": "Ativar",
+  "archiveNote": "Os ficheiros arquivados ficam no cartão SD. Aparecem no rosário após a ativação.",
+  "archiveUpload": "Enviar diretamente para o arquivo",
+  "useNow": "Usar agora",
+  "archivedDone": "Guardado no arquivo",
+  "enabledDone": "Disponível no rosário",
   "language": "Idioma",
   "light": "Tema claro",
   "dark": "Tema escuro",

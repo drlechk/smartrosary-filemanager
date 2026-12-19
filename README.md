@@ -13,6 +13,8 @@ npm run dev
 
 [File Manager in Chrome öffnen](http://127.0.0.1:5187/). **Demo ohne Gerät öffnen** simuliert beide Speicher im Arbeitsspeicher. Beim Trennen gehen die Demoänderungen verloren. Für die Mediathek und die Hörproben wird Internet benötigt. Die öffentlichen Kataloge und Medien werden erst nach dem Verbinden oder dem Start der Demo geladen.
 
+Auf dem Startbildschirm stehen rechts oben die Sprachwahl und der Schalter für das helle oder dunkle Design. Die Kopfzeile mit dem Link zur Smart-Rosary-Seite und **Trennen** erscheint, sobald der File Manager die Gerätedaten eingelesen hat.
+
 ## Gerät verwenden
 
 1. Die aktuelle Firmware aus dem lokalen Branch **SD-Karte** für die passende Ausrichtung aufspielen. Den seriellen Monitor und Rosary Lab vom Port trennen. Die Karte gegebenenfalls direkt am Gerät einrichten. Formatieren löscht die ganze Karte.
@@ -23,6 +25,16 @@ npm run dev
 6. Bei einem Kartenwechsel neu verbinden. **Trennen** gibt die Schnittstelle für PlatformIO frei.
 
 Die linke Vorschau zeigt die vom Gerät gemeldete Firmware-Version unter dem Schriftzug auf dem Display. Zum leichteren Lesen mit der Maus über das Gerät fahren. Ohne Versionsangabe bleibt die Zeile leer.
+
+## SD-Karte als Archiv
+
+Neue Hintergründe, Sprachpakete und Hinweistöne stehen auf dem Rosary nach der Übertragung zur Verfügung. Mit **Direkt ins Archiv übertragen** bleiben sie zunächst nur auf der Karte. Die Einstellung gilt auch für Mehrfachauswahlen. Beim Wechsel der Kategorie oder Ansicht ist wieder die normale Übertragung voreingestellt.
+
+- Unter **Auf der Karte** eine Datei öffnen und **Archivieren** wählen. Sie verschwindet aus der Geräteauswahl und bleibt unter **Archiv** erhalten.
+- Unter **Archiv** eine Datei öffnen und **Aktivieren** wählen. Danach ist sie auf dem Rosary verfügbar. Eine gespeicherte Auswahl kann wieder greifen. Über **Jetzt verwenden** oder **Als Hintergrund verwenden** lässt sich eine Datei gezielt auswählen.
+- Die archivierten Dateien belegen Speicherplatz, aber keinen Platz im aktiven Katalog. Sie liegen in `Rosary/Archive/`. Ein Bild erscheint nur bei der passenden Displayausrichtung. Der interne Speicher bleibt unverändert.
+
+Der Archivbereich erscheint bei angeschlossener SD-Karte mit kompatibler Firmware. Über USB und über das WLAN des Rosary wird dasselbe Archiv verwendet.
 
 ## Lokaler WLAN-Zugang im Entwicklungszweig
 

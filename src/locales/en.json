@@ -1,4 +1,12 @@
 {
+  "archive": "Archive",
+  "archiveAction": "Move to archive",
+  "enableAsset": "Enable",
+  "archiveNote": "Archived files stay on the SD card. They appear on the Rosary when you enable them.",
+  "archiveUpload": "Upload directly to the archive",
+  "useNow": "Use now",
+  "archivedDone": "Saved in the archive",
+  "enabledDone": "Available on the Rosary",
   "language": "Language",
   "light": "Light theme",
   "dark": "Dark theme",

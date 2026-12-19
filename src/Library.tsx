@@ -67,21 +67,10 @@ function Rosary({
         frame.data[2 * i + 3] = 255;
       }
       ctx.putImageData(frame, 0, 0);
-      if (version) {
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "500 16px Manrope, sans-serif";
-        ctx.fillStyle = "#d4e7fc";
-        ctx.fillText(
-          "v" + version,
-          width / 2,
-          Math.floor(h / 2) + Math.floor(0.23 * h),
-        );
-      }
     }
     void render().catch(() => {});
     return () => stop.abort();
-  }, [width, version]);
+  }, [width]);
   return (
     <div
       className="rosary-stage"
@@ -94,6 +83,7 @@ function Rosary({
       <div className="rosary-case">
         <div className="rosary-glass">
           <canvas ref={canvas} width={width} height={816 - width} />
+          {version && <span className="rosary-version">v{version}</span>}
         </div>
       </div>
     </div>
@@ -130,6 +120,9 @@ function Detail({
   last,
   item,
   installed,
+  canArchive,
+  archived,
+  direct,
   active,
   writable,
   close,
@@ -140,6 +133,9 @@ function Detail({
   last: boolean;
   item: Item;
   installed: boolean;
+  canArchive: boolean;
+  archived: boolean;
+  direct: boolean;
   active: boolean;
   writable: boolean;
   close: () => void;
@@ -167,6 +163,7 @@ function Detail({
             <small>{t.preview}</small>
           </>
         )}
+        {canArchive && installed && <p>{t.archiveNote}</p>}
         {confirm ? (
           <>
             <p>
@@ -184,7 +181,16 @@ function Detail({
           <div className="actions">
             {installed ? (
               <>
-                {(!active || (!internal && item.kind !== "tone")) &&
+                {canArchive && (
+                  <button
+                    className={archived ? "primary" : ""}
+                    onClick={() => action(archived ? "restore" : "archive")}
+                  >
+                    {archived ? t.enableAsset : t.archiveAction}
+                  </button>
+                )}
+                {!archived &&
+                  (!active || (!internal && item.kind !== "tone")) &&
                   (item.kind !== "tone" || writable) && (
                     <button
                       className="primary"
@@ -196,7 +202,9 @@ function Detail({
                           : t.internalImage
                         : item.kind === "picture"
                           ? t.useImage
-                          : t.activate}
+                          : canArchive
+                            ? t.useNow
+                            : t.activate}
                     </button>
                   )}
                 {writable && (
@@ -221,7 +229,7 @@ function Detail({
               writable && (
                 <button className="primary" onClick={() => action("put")}>
                   <Upload />
-                  {internal ? t.store : t.toCard}
+                  {internal ? t.store : direct ? t.archiveUpload : t.toCard}
                 </button>
               )
             )}
@@ -252,6 +260,7 @@ export function Library({
       ? {
           ...sd,
           token: sd.flashToken,
+          archive: undefined,
           bytes: p.total,
           free: p.total - p.used,
           warning: "",
@@ -360,19 +369,27 @@ export function Library({
     return () => controller.abort();
   }, [attempt, inv.width]);
   const writable = inv.token !== undefined;
+  const [archiveTab, setArchiveTab] = useState(false);
+  const [archiveUpload, setArchiveUpload] = useState(false);
+  const canArchive = !!inv.archive && writable;
+  const direct = canArchive && browse && archiveUpload;
+  const archived = (item: Item) =>
+    inv.archive?.[item.kind].includes(item.id) ?? false;
   const room =
     kind === "voice"
       ? 64 - inv.ids.voice.length
       : kind === "picture"
         ? (internal ? 10 : 640) - inv.ids.picture.length
         : Infinity;
-  const installed = (item: Item) => inv.ids[item.kind].includes(item.id);
-  const active = (item: Item) => inv.active[item.kind] === item.id;
+  const installed = (item: Item) =>
+    archived(item) || inv.ids[item.kind].includes(item.id);
+  const active = (item: Item) =>
+    !archived(item) && inv.active[item.kind] === item.id;
   const catalogItems = items[kind],
     index = new Map(catalogItems.map((i) => [i.id, i]));
   const source: Item[] = browse
     ? catalogItems
-    : inv.ids[kind].map(
+    : (archiveTab && inv.archive ? inv.archive : inv.ids)[kind].map(
         (id) =>
           index.get(id) ?? {
             id,
@@ -395,7 +412,9 @@ export function Library({
         norm(term.trim()),
       ),
   );
-  function navigate(k: Kind, b = false) {
+  function navigate(k: Kind, b = false, inArchive = false) {
+    setArchiveTab(inArchive);
+    setArchiveUpload(false);
     change(k);
     show(b);
     filter("");
@@ -413,7 +432,10 @@ export function Library({
   }
   async function run(what: string, list: Item[] = []) {
     if (task.current) return;
-    if (what === "put" && list.length > room) {
+    if (
+      ((what === "put" && !direct) || what === "restore") &&
+      list.length > room
+    ) {
       open(undefined);
       notify(t.room.replace("{n}", String(room)));
       return;
@@ -434,6 +456,18 @@ export function Library({
         throw new Problem("changed");
       setInv(state);
       pick([]);
+      if (
+        completed &&
+        (what === "archive" || what === "restore" || (what === "put" && direct))
+      ) {
+        const destination = what === "restore" ? state.ids : state.archive;
+        if (
+          !list
+            .slice(0, completed)
+            .every((i) => destination?.[i.kind].includes(i.id))
+        )
+          notify(t.notConfirmed);
+      }
       if (what === "select" && list.length === 1 && completed === 1) {
         const item = list[0];
         const chosen = internal
@@ -459,7 +493,10 @@ export function Library({
                 : undefined,
           });
         update(0);
-        if (what === "put") await device.put(item, signal, update, internal);
+        if (what === "put")
+          await device.put(item, signal, update, internal, direct);
+        if (what === "archive" || what === "restore")
+          await device.setArchived(item, what === "archive");
         if (what === "select")
           await device.select(item, active(item), internal);
         if (what === "remove") await device.remove(item, internal);
@@ -476,15 +513,19 @@ export function Library({
         completed++;
       }
       notify(
-        what === "put"
-          ? t.done.replace("{files}", fileCount(completed, lang))
-          : what === "select"
-            ? t.saved
-            : what === "remove"
-              ? t.deleted
-              : what === "export"
-                ? t.backed
-                : t.updated,
+        what === "archive" || (what === "put" && direct)
+          ? t.archivedDone
+          : what === "restore"
+            ? t.enabledDone
+            : what === "put"
+              ? t.done.replace("{files}", fileCount(completed, lang))
+              : what === "select"
+                ? t.saved
+                : what === "remove"
+                  ? t.deleted
+                  : what === "export"
+                    ? t.backed
+                    : t.updated,
       );
     } catch (e) {
       notify(
@@ -503,7 +544,7 @@ export function Library({
   }
   return (
     <>
-      <DeviceBar device={device} paused={!!busy} />
+      <DeviceBar device={device} firmware={inv.firmware} paused={!!busy} />
       <main inert={!!busy}>
         <aside>
           <div className="device">
@@ -656,9 +697,20 @@ export function Library({
                 </p>
               )}
               <div className="tabs">
-                <button aria-pressed={!browse} onClick={() => navigate(kind)}>
+                <button
+                  aria-pressed={!browse && !archiveTab}
+                  onClick={() => navigate(kind)}
+                >
                   {internal ? t.inside : t.onCard} ({inv.ids[kind].length})
                 </button>
+                {canArchive && (
+                  <button
+                    aria-pressed={archiveTab}
+                    onClick={() => navigate(kind, false, true)}
+                  >
+                    {t.archive} ({inv.archive![kind].length})
+                  </button>
+                )}
                 <button
                   aria-pressed={browse}
                   onClick={() => navigate(kind, true)}
@@ -667,6 +719,21 @@ export function Library({
                   {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
                 </button>
               </div>
+              {canArchive && (archiveTab || browse) && (
+                <div className="hint archive-help">
+                  {browse && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={direct}
+                        onChange={(e) => setArchiveUpload(e.target.checked)}
+                      />
+                      {t.archiveUpload}
+                    </label>
+                  )}
+                  {t.archiveNote}
+                </div>
+              )}
               <div className="filters">
                 <label>
                   <Search />
@@ -759,12 +826,17 @@ export function Library({
                     <article className={chosen ? "chosen" : ""} key={key(item)}>
                       <button className="tile" onClick={() => open(item)}>
                         <Media item={item} />
-                        {installed(item) && (active(item) || browse) && (
-                          <span className="badge">
-                            <CircleCheck />
-                            {active(item) ? t.active : t.installed}
-                          </span>
-                        )}
+                        {installed(item) &&
+                          (archived(item) || active(item) || browse) && (
+                            <span className="badge">
+                              {!archived(item) && <CircleCheck />}
+                              {archived(item)
+                                ? t.archive
+                                : active(item)
+                                  ? t.active
+                                  : t.installed}
+                            </span>
+                          )}
                         <span className="caption">
                           <strong>{item.title}</strong>
                           <span>{item.subtitle}</span>
@@ -813,7 +885,7 @@ export function Library({
                     }
                   >
                     <Upload />
-                    {t.transfer}
+                    {direct ? t.archiveAction : t.transfer}
                   </button>
                 </div>
               )}
@@ -828,6 +900,9 @@ export function Library({
           name={filename(detail)}
           last={internal && inv.ids.picture.length <= 1}
           installed={installed(detail)}
+          canArchive={canArchive}
+          archived={archived(detail)}
+          direct={direct}
           active={active(detail)}
           writable={writable}
           close={() => open(undefined)}

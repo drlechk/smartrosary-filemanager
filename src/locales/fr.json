@@ -1,4 +1,12 @@
 {
+  "archive": "Archives",
+  "archiveAction": "Archiver",
+  "enableAsset": "Activer",
+  "archiveNote": "Les fichiers archivés restent sur la carte SD. Ils apparaissent sur le chapelet après activation.",
+  "archiveUpload": "Transférer directement dans les archives",
+  "useNow": "Utiliser maintenant",
+  "archivedDone": "Enregistré dans les archives",
+  "enabledDone": "Disponible sur le chapelet",
   "language": "Langue",
   "light": "Thème clair",
   "dark": "Thème sombre",

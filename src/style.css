@@ -39,8 +39,6 @@ select,
 }
 button,
 .filters label,
-.bar,
-.tools,
 .row,
 .online,
 .capacity,
@@ -88,8 +86,7 @@ h2,
 p {
   margin: 0;
 }
-h1,
-.brand {
+h1 {
   font:
     normal clamp(30px, 3.8vw, 48px)/1.14 Baskerville,
     Georgia,
@@ -104,7 +101,6 @@ small,
   color: var(--sr-muted);
   font-size: 13px;
 }
-.brand small,
 .row small,
 .meta {
   display: block;
@@ -115,9 +111,6 @@ small,
     750 11px/1.8 Manrope,
     system-ui,
     sans-serif;
-}
-.brand {
-  font-size: 27px;
 }
 .icon {
   padding: 10px;
@@ -170,21 +163,11 @@ small,
 .sr-project-links a:hover {
   text-decoration: underline;
 }
-header {
-  background: var(--sr-card);
-  border-bottom: 1px solid var(--sr-line);
-}
-.bar,
 main,
 footer {
   width: min(1360px, 93%);
   margin: auto;
 }
-.bar {
-  padding: 16px 0;
-  gap: 14px;
-}
-.tools,
 .selection .primary,
 .chev {
   margin-left: auto;
@@ -207,7 +190,7 @@ main {
 }
 aside {
   position: sticky;
-  top: 24px;
+  top: calc(var(--mast-height) + 16px);
   display: grid;
   gap: 28px;
 }
@@ -300,7 +283,23 @@ nav [aria-current],
   margin: 12px 0;
   color: var(--sr-muted);
 }
+.archive-help label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  color: var(--sr-ink);
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+.archive-help input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
 .tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
   gap: 4px;
   width: fit-content;
   padding: 4px;
@@ -579,38 +578,8 @@ audio {
   nav button b {
     margin: 0;
   }
-  .bar {
-    padding: 12px 0;
-  }
 }
 @media (max-width: 600px) {
-  .bar {
-    gap: 8px;
-  }
-  .bar img {
-    width: 34px;
-  }
-  .brand {
-    font-size: 20px;
-  }
-  .brand small {
-    font-size: 9px;
-  }
-  .tools {
-    gap: 4px;
-  }
-  .tools button {
-    padding: 8px;
-    width: 40px;
-    min-height: 40px;
-  }
-  .tools span {
-    display: none;
-  }
-  .demoTag {
-    padding: 4px 6px;
-    font-size: 10px;
-  }
   nav button {
     flex-direction: column;
     font-size: 12px;
@@ -710,6 +679,19 @@ audio {
   display: block;
   width: 100%;
   height: 100%;
+}
+.rosary-version {
+  position: absolute;
+  inset: 78% 4% auto;
+  transform: translateY(-50%);
+  color: #d4e7fc;
+  font-size: clamp(12px, 13cqmin, 15px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .model p,
 .usage p {
@@ -947,6 +929,15 @@ button:disabled {
   height: 36px;
   margin: 12px 0 0;
 }
+@media (min-width: 901px) and (max-width: 1160px) {
+  .deviceBar {
+    font-size: clamp(12px, 1.3vw, 13px);
+  }
+  .deviceBar span {
+    gap: 5px;
+    padding: 0 clamp(4px, 3vw - 23px, 12px);
+  }
+}
 @media (max-width: 900px) {
   .deviceBar {
     display: grid;
@@ -959,6 +950,9 @@ button:disabled {
   }
   .deviceBar span + span {
     border: 0;
+  }
+  .deviceBar button:last-child:nth-child(odd) {
+    grid-column: 1/-1;
   }
   .deviceBar button {
     margin-left: 0;
@@ -989,17 +983,6 @@ button:disabled {
   z-index: 3;
 }
 @media (max-width: 600px) {
-  .bar {
-    flex-wrap: wrap;
-  }
-  .tools .languagePicker {
-    max-width: 112px;
-    padding: 8px 4px;
-    font-size: 13px;
-  }
-  .bar .demoTag {
-    display: none;
-  }
   nav button,
   .tabs button,
   .actions button,

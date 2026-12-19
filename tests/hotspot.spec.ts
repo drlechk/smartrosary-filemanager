@@ -45,7 +45,7 @@ test("offline File Manager uses a PIN, session header and separate media tokens"
   await expect(page.locator("select option")).toHaveCount(6);
   for (const pin of ["1111", "0123"]) {
     await page.locator("input").fill(pin);
-    await page.locator("button").click();
+    await page.locator("form button").click();
     if (pin === "1111")
       await expect(page.getByRole("status")).toContainText("PIN");
   }

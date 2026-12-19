@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Moon, Sun, Unplug, Usb } from "lucide-react";
+import { Unplug, Usb } from "lucide-react";
 import scenery from "./splash.html?raw";
 import halo from "./halo.svg?raw";
 import { Wire, type Inventory } from "./serial";
 import { Device } from "./device";
 import { Library } from "./Library";
 import "./style.css";
+import "./masthead.css";
 
 import {
   Locale,
@@ -22,7 +23,7 @@ function LanguagePicker({ change }: { change: (lang: Lang) => void }) {
   const { lang, t } = useLanguage();
   return (
     <select
-      className="languagePicker"
+      className="languagePicker sr-language"
       aria-label={t.language}
       value={lang}
       onChange={(e) => {
@@ -34,8 +35,14 @@ function LanguagePicker({ change }: { change: (lang: Lang) => void }) {
       }}
     >
       {Object.entries(languages).map(([code, name]) => (
-        <option key={code} value={code} lang={code}>
-          {name}
+        <option
+          key={code}
+          value={code}
+          lang={code}
+          title={name}
+          aria-label={name}
+        >
+          {code.toUpperCase()}
         </option>
       ))}
     </select>
@@ -50,12 +57,13 @@ function Theme() {
     <button
       aria-label={dark ? t.light : t.dark}
       className="icon"
+      id="sr-mode"
       onClick={() => {
         document.documentElement.dataset.srTheme = dark ? "light" : "dark";
         toggle(!dark);
       }}
     >
-      {dark ? <Sun /> : <Moon />}
+      {dark ? "☀" : "☾"}
     </button>
   );
 }
@@ -113,7 +121,7 @@ function App() {
   );
 }
 function Manager({ change }: { change: (lang: Lang) => void }) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const picker = (
     <LanguagePicker
       change={(next) => {
@@ -215,21 +223,31 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
     );
   return (
     <>
-      <header>
-        <div className="bar">
-          <img src="./favicon.svg" alt="" width="44" />
-          <div className="brand">
-            Smart Rosary<small>File Manager</small>
-          </div>
-          {!session.device.wire && <b className="demoTag">Demo</b>}
-          <div className="tools">
-            <Theme />
-            {picker}
-            <button onClick={() => disconnect()} aria-label={t.disconnect}>
-              <Unplug />
-              <span>{t.disconnect}</span>
-            </button>
-          </div>
+      <header className="sr-mast">
+        <a
+          className="sr-home"
+          href={"https://drlechk.github.io/smartrosary/" + lang + ".html"}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Smart Rosary · File Manager"
+        >
+          <img src="./favicon.svg" alt="" />
+          <span className="sr-wordmark">
+            Smart Rosary<span>File Manager</span>
+          </span>
+        </a>
+        {!session.device.wire && <b className="demoTag">Demo</b>}
+        <div className="sr-tools">
+          <Theme />
+          {picker}
+          <button
+            onClick={() => disconnect()}
+            aria-label={t.disconnect}
+            title={t.disconnect}
+          >
+            <Unplug />
+            <span>{t.disconnect}</span>
+          </button>
         </div>
       </header>
       <Library {...session} disconnect={disconnect} />

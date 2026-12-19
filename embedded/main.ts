@@ -5,6 +5,7 @@ import {
   rememberLanguage,
   type Lang,
 } from "../src/messages";
+import { readArchive } from "../src/archive";
 import { checked, pixels, slug } from "../src/packing";
 let lang = initialLanguage(),
   t = messages[lang],
@@ -14,7 +15,12 @@ const select = document.querySelector("select")!,
   info = document.querySelector("p")!,
   bar = document.querySelector("progress")!;
 for (const [id, title] of Object.entries(languages))
-  select.add(new Option(title, id));
+  select.add(Object.assign(new Option(id.toUpperCase(), id), { title }));
+document.documentElement.dataset.srTheme = matchMedia(
+  "(prefers-color-scheme: dark)",
+).matches
+  ? "dark"
+  : "light";
 select.value = lang;
 select.onchange = () => {
   lang = select.value as Lang;
@@ -69,6 +75,7 @@ async function send(body: string, login = false) {
   return data;
 }
 function login() {
+  document.body.classList.remove("connected");
   section.replaceChildren();
   const form = el("form", section);
   el("p", form, t.pinHelp);
@@ -119,19 +126,32 @@ async function list() {
     label: string,
     active: boolean,
     internal = false,
+    archived = false,
   ) {
     const row = el("article", view);
     el("span", row, (active ? "✓ " : "") + label);
     const ref = internal ? id : kind + " " + id;
-    if (!active)
-      action(row, t.activate, async () => {
-        await send(
-          prefix +
-            (internal ? "select " : kind === "tone" ? "tone " : "choose ") +
-            ref,
-        );
+    if (s.archive === 1 && !internal) {
+      action(row, archived ? t.enableAsset : t.archiveAction, async () => {
+        await send(prefix + (archived ? "restore " : "archive ") + ref);
         await list();
       });
+    }
+    const source = prefix + (archived ? "archive-" : "");
+    if (archived) el("small", row, t.archive);
+    else if (!active)
+      action(
+        row,
+        s.archive === 1 && !internal ? t.useNow : t.activate,
+        async () => {
+          await send(
+            prefix +
+              (internal ? "select " : kind === "tone" ? "tone " : "choose ") +
+              ref,
+          );
+          await list();
+        },
+      );
     else if (!internal && kind !== "tone")
       action(
         row,
@@ -143,7 +163,7 @@ async function list() {
       );
     action(row, t.backup, async () => {
       try {
-        const { size } = await send(prefix + "read " + ref);
+        const { size } = await send(source + "read " + ref);
         if (!(size > 4 && size <= 1600000)) throw Error(t.invalid);
         const bytes = new Uint8Array(size);
         for (let i = 0; i < size;) {
@@ -168,7 +188,7 @@ async function list() {
     });
     action(row, t.remove, async () => {
       if (confirm((internal ? t.deleteInternal : t.deleteCard) + " " + label)) {
-        await send(prefix + "delete " + ref);
+        await send(source + "delete " + ref);
         await list();
       }
     });
@@ -180,6 +200,14 @@ async function list() {
     files.accept = ".png,.jpg,.jpeg," + suffix + (internal ? "" : ",.srv,.srt");
     files.setAttribute("aria-label", t.add);
     el("small", box, files.accept);
+    let direct: HTMLInputElement | undefined;
+    if (s.archive === 1 && !internal) {
+      const label = el("label", box);
+      direct = el("input", label);
+      direct.type = "checkbox";
+      label.append(t.archiveUpload);
+      el("small", box, t.archiveNote);
+    }
     action(box, t.transfer, async () => {
       const f = files.files?.[0];
       if (!f || f.size > 16000000) throw Error(t.invalid);
@@ -213,7 +241,7 @@ async function list() {
       } else data = new Uint8Array(await f.arrayBuffer());
       await send(
         prefix +
-          "begin " +
+          (direct?.checked ? "archive-begin " : "begin ") +
           (internal ? "" : kind + " ") +
           id +
           " " +
@@ -267,6 +295,26 @@ async function list() {
         const id = String(i).padStart(2, "0");
         line(sd, "tone", id, id + ".srt", i === s.soundTheme);
       }
+    if (s.archive === 1) {
+      const files = await readArchive((cmd) => send(sd + cmd), s.width);
+      el("h3", view, t.archive);
+      for (const kind of ["picture", "voice", "tone"] as const)
+        for (const id of files[kind])
+          line(
+            sd,
+            kind,
+            id,
+            id +
+              (kind === "picture"
+                ? suffix
+                : kind === "voice"
+                  ? ".srv"
+                  : ".srt"),
+            false,
+            false,
+            true,
+          );
+    }
   }
   el("h2", view, t.internal);
   uploader(flash, true);
@@ -284,9 +332,24 @@ async function list() {
   for (const f of (await send(flash + "audio")).files)
     el("p", audio, f.name + " · " + f.size + " B");
   section.replaceChildren(view);
+  document.body.classList.add("connected");
 }
+const mode = document.querySelector<HTMLButtonElement>("#sr-mode")!;
+function updateTheme() {
+  const dark = document.documentElement.dataset.srTheme === "dark";
+  mode.textContent = dark ? "☀" : "☾";
+  mode.setAttribute("aria-label", dark ? t.light : t.dark);
+}
+mode.onclick = () => {
+  document.documentElement.dataset.srTheme =
+    document.documentElement.dataset.srTheme === "dark" ? "light" : "dark";
+  updateTheme();
+};
 function render() {
+  updateTheme();
   document.documentElement.lang = lang;
+  document.querySelector<HTMLAnchorElement>(".sr-home")!.href =
+    "https://drlechk.github.io/smartrosary/" + lang + ".html";
   select.setAttribute("aria-label", t.language);
   info.textContent = "";
   if (session) busy(list);

@@ -4,6 +4,7 @@ import {
   BatteryMedium,
   CalendarDays,
   Clock3,
+  Cpu,
   Volume2,
   VolumeX,
   BellRing,
@@ -25,9 +26,11 @@ const schema = z.object({
 const now = () => Math.floor(Date.now() / 1000);
 export function DeviceBar({
   device,
+  firmware,
   paused,
 }: {
   device: Device;
+  firmware?: string;
   paused: boolean;
 }) {
   const { lang, t } = useLanguage();
@@ -135,6 +138,12 @@ export function DeviceBar({
             </span>
           )}
         </>
+      )}
+      {firmware && (
+        <span>
+          <Cpu />
+          Firmware v{firmware}
+        </span>
       )}
       {error != null && (
         <small role="alert">

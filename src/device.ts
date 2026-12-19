@@ -43,6 +43,7 @@ export class Device {
         ready: true,
         flashToken: 2,
         token: 1,
+        archive: { picture: [], voice: [], tone: [] },
         bytes: 15931539456,
         free: 15924824064,
         ids: {
@@ -92,6 +93,31 @@ export class Device {
     if (!row) throw new Problem("missing");
     return row;
   }
+  private archived(item: Pick<Item, "kind" | "id">) {
+    return this.snapshot?.archive?.[item.kind].includes(item.id) ?? false;
+  }
+  async setArchived(item: Item, archive: boolean) {
+    const s = this.snapshot!;
+    if (!s.archive || s.token === undefined) throw new Problem("old");
+    const from = (archive ? s.ids : s.archive)[item.kind];
+    if (!from.includes(item.id)) throw new Problem("missing");
+    if (this.wire) {
+      await this.file(
+        (archive ? "archive " : "restore ") + item.kind + " " + slug(item.id),
+      );
+      return;
+    }
+    const to = (archive ? s.archive : s.ids)[item.kind];
+    if (
+      !archive &&
+      to.length >=
+        (item.kind === "voice" ? 64 : item.kind === "picture" ? 640 : 32)
+    )
+      throw new Problem("limit");
+    from.splice(from.indexOf(item.id), 1);
+    to.push(item.id);
+    if (archive && s.active[item.kind] === item.id) s.active[item.kind] = "";
+  }
   async select(item: Item, reset = false, internal = false) {
     if (internal) {
       const row = this.find(item.id);
@@ -102,6 +128,7 @@ export class Device {
       }
       return;
     }
+    if (!reset && this.archived(item)) throw new Problem("missing");
     const id = reset ? "" : slug(item.id);
     if (!this.wire) this.snapshot!.active[item.kind] = id;
     else if (item.kind === "tone") await this.file("tone tone " + id);
@@ -121,10 +148,17 @@ export class Device {
       }
       return;
     }
-    if (this.wire) await this.file("delete " + item.kind + " " + slug(item.id));
+    if (this.wire)
+      await this.file(
+        (this.archived(item) ? "archive-delete " : "delete ") +
+          item.kind +
+          " " +
+          slug(item.id),
+      );
     else {
       const s = this.snapshot!;
-      s.ids[item.kind] = s.ids[item.kind].filter((id) => id !== item.id);
+      const ids = this.archived(item) ? s.archive! : s.ids;
+      ids[item.kind] = ids[item.kind].filter((id) => id !== item.id);
       if (s.active[item.kind] === item.id) s.active[item.kind] = "";
       s.free = Math.min(
         s.bytes,
@@ -144,13 +178,15 @@ export class Device {
     signal: AbortSignal,
     progress: Progress,
     internal = false,
+    archive = false,
   ) {
     const s = this.snapshot!;
+    if (archive && (internal || !s.archive)) throw new Problem("old");
     if (internal && item.kind !== "picture") throw new Problem("incompatible");
     if (
       internal
         ? this.flash!.pictures.files.some((f) => pictureId(f) === item.id)
-        : s.ids[item.kind].includes(item.id)
+        : s.ids[item.kind].includes(item.id) || this.archived(item)
     )
       throw new Problem("exists");
     const bytes = await encode(item, s.width, signal, (n) =>
@@ -174,13 +210,13 @@ export class Device {
       }
       s.free = (s.free ?? 0) - bytes.length;
       this.demoFiles.set(key(item), bytes);
-      s.ids[item.kind].push(item.id);
+      (archive ? s.archive! : s.ids)[item.kind].push(item.id);
       progress(1);
       return;
     }
     const file = (cmd: string) => this.file(cmd, internal);
     const res = await file(
-      "begin " +
+      (archive ? "archive-begin " : "begin ") +
         (internal ? "" : item.kind + " ") +
         slug(item.id) +
         " " +
@@ -219,7 +255,7 @@ export class Device {
         encode(item, this.snapshot!.width, signal, progress)
       );
     const { size } = await file(
-      "read " +
+      (!internal && this.archived(item) ? "archive-read " : "read ") +
         (internal
           ? this.find(item.id).handle
           : item.kind + " " + slug(item.id)),

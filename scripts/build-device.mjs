@@ -16,14 +16,21 @@ const result = await build({
 const [{ output }] = [result].flat();
 if (output.length !== 1 || output[0].type !== "chunk")
   throw Error("Expected one offline script");
-const css = readFileSync("embedded/style.css", "utf8");
+const font = readFileSync("public/design/manrope.woff2").toString("base64");
+const css =
+  readFileSync("embedded/style.css", "utf8") +
+  readFileSync("public/design/theme.css", "utf8").replace(
+    "manrope.woff2",
+    "data:font/woff2;base64," + font,
+  ) +
+  readFileSync("src/masthead.css", "utf8");
 const logo = readFileSync("public/favicon.svg").toString("base64");
 const page =
-  '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Rosary · File Manager</title><style>' +
+  '<!doctype html><html data-site="filemanager"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Rosary · File Manager</title><style>' +
   css +
-  '</style><body><main><header><img width="58" height="58" alt="" src="data:image/svg+xml;base64,' +
+  '</style><body><header class="sr-mast"><a class="sr-home" target="_blank" rel="noopener noreferrer" aria-label="Smart Rosary · File Manager"><img alt="" src="data:image/svg+xml;base64,' +
   logo +
-  '"><h1>Smart Rosary<br><small>File Manager</small></h1><select></select></header><section></section><progress hidden></progress><p role="status"></p></main><script>' +
+  '"><span class="sr-wordmark">Smart Rosary<span>File Manager</span></span></a><div class="sr-tools"><button id="sr-mode"></button><select class="sr-language"></select></div></header><main><section></section><progress hidden></progress><p role="status"></p></main><script>' +
   output[0].code.replace(/<\/script/gi, "<\\/script") +
   "</script></body></html>";
 const gz = gzipSync(page, { level: 9 });

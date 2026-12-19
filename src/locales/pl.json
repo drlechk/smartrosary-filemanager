@@ -1,4 +1,12 @@
 {
+  "archive": "Archiwum",
+  "archiveAction": "Przenieś do archiwum",
+  "enableAsset": "Aktywuj",
+  "archiveNote": "Pliki w archiwum pozostają na karcie SD. Pojawią się na różańcu po aktywacji.",
+  "archiveUpload": "Prześlij prosto do archiwum",
+  "useNow": "Użyj teraz",
+  "archivedDone": "Zapisano w archiwum",
+  "enabledDone": "Dostępne na różańcu",
   "language": "Język",
   "light": "Jasny motyw",
   "dark": "Ciemny motyw",

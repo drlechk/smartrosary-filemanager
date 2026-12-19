@@ -40,6 +40,8 @@ test("splash, demo, mobile filters, delete confirmation and disconnect", async (
   );
   await page.locator(".demo").click();
   await expect(page.locator("[data-shape=portrait]")).toBeVisible();
+  await expect(page.locator(".rosary-version")).toHaveText("v1.84");
+  await expect(page.locator(".deviceBar")).toContainText("Firmware v1.84");
   await expect(page.locator(".tile")).toHaveCount(10);
   await page.getByLabel("Suchen").fill("fatima");
   await page.locator(".tile").click();
@@ -255,6 +257,8 @@ test("USB without SD synchronizes the RTC, lists internal media and selects by h
     "data-version",
     "1.89",
   );
+  await expect(page.locator(".rosary-version")).toHaveText("v1.89");
+  await expect(page.locator(".deviceBar")).toContainText("Firmware v1.89");
   await expect(page.locator(".deviceBar")).toContainText(
     "Stumm · Sprache 62 %",
   );

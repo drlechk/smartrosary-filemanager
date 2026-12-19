@@ -1,4 +1,12 @@
 {
+  "archive": "Archiv",
+  "archiveAction": "Archivieren",
+  "enableAsset": "Aktivieren",
+  "archiveNote": "Archivierte Dateien bleiben auf der SD-Karte. Auf dem Rosary erscheinen sie erst nach dem Aktivieren.",
+  "archiveUpload": "Direkt ins Archiv übertragen",
+  "useNow": "Jetzt verwenden",
+  "archivedDone": "Im Archiv gespeichert",
+  "enabledDone": "Auf dem Rosary verfügbar",
   "language": "Sprache",
   "light": "Helles Design",
   "dark": "Dunkles Design",

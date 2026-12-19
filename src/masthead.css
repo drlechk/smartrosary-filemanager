@@ -1,0 +1,162 @@
+/* Match smartrosary-landing-page/design/base.css without loading external assets. */
+:root {
+  --mast-height: 67px;
+  scroll-padding-top: calc(var(--mast-height) + 10px);
+}
+.sr-mast {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--mast-height);
+  padding: 12px max(4%, calc((100% - 1180px) / 2));
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 12px;
+  background: var(--sr-card);
+  color: var(--sr-ink);
+  border-bottom: 1px solid var(--sr-line);
+}
+.sr-mast .sr-home {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  height: 42px;
+  text-decoration: none;
+  white-space: nowrap;
+  font:
+    800 22px/1.1 Manrope,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.05em;
+  color: var(--sr-ink);
+  border-radius: 8px;
+}
+.sr-mast a.sr-home:hover {
+  color: var(--sr-blue);
+}
+.sr-mast .sr-home img {
+  display: block;
+  width: 39px;
+  height: 39px;
+}
+.sr-mast .sr-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.04;
+}
+.sr-mast .sr-wordmark span {
+  margin-top: 1px;
+  font:
+    650 13px/1.1 Manrope,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  color: var(--sr-muted);
+}
+.sr-mast .sr-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  position: static;
+  flex: none;
+}
+.sr-mast select.sr-language,
+.sr-mast button {
+  box-sizing: border-box;
+  width: 66px;
+  min-width: 0;
+  max-width: none;
+  height: 42px;
+  min-height: 42px;
+  border: 1px solid var(--sr-line);
+  border-radius: 12px;
+  padding: 0 9px;
+  background: var(--sr-card);
+  color: var(--sr-ink);
+  font:
+    700 14px Manrope,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.sr-mast button {
+  width: auto;
+}
+.sr-mast #sr-mode {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  padding: 0;
+  border: none;
+  background: var(--sr-soft);
+  border-radius: 50%;
+  font:
+    24px/1 system-ui,
+    sans-serif;
+}
+.sr-mast button:hover {
+  color: var(--sr-blue);
+  border-color: var(--sr-blue);
+}
+@media (max-width: 740px) {
+  :root {
+    --mast-height: 59px;
+  }
+  .sr-mast {
+    padding: 8px 2%;
+    gap: 6px;
+  }
+  .sr-mast .sr-home {
+    font-size: 18px;
+    gap: 7px;
+  }
+  .sr-mast .sr-home img {
+    width: 32px;
+    height: 32px;
+  }
+  .sr-mast .sr-wordmark span {
+    font-size: 11px;
+  }
+  .sr-mast .sr-tools {
+    gap: 5px;
+  }
+  .sr-mast select.sr-language {
+    width: 56px;
+    padding: 0 5px;
+  }
+  .sr-mast .demoTag,
+  .sr-mast button span {
+    display: none;
+  }
+  .sr-mast button {
+    width: 42px;
+  }
+}
+@media (max-width: 500px) {
+  .sr-mast .sr-home {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .sr-mast select.sr-language {
+    width: 49px;
+    padding: 0 2px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .sr-mast .sr-wordmark {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
