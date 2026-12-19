@@ -1,3 +1,12 @@
+import { embedded } from "./environment";
+import { Wire } from "./serial";
+import {
+  extensions,
+  localFiles,
+  preparedItem,
+  type Prepared,
+} from "../embedded/files";
+import { Preview } from "../embedded/Preview";
 import { useLanguage, fileCount, errorText, Problem, type Lang } from "./i18n";
 import { useMemo, useEffect, useRef, useState } from "react";
 import {
@@ -22,6 +31,8 @@ import {
   catalog,
   categories,
   dimensions,
+  drawPixels,
+  encode,
   fileName,
   key,
   norm,
@@ -48,25 +59,16 @@ function Rosary({
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const stop = new AbortController();
-    const h = 816 - width;
     async function render() {
-      const response = await fetch(
-        "./design/" + dimensions(width) + ".rgb565",
-        { signal: stop.signal },
-      );
-      const raw = new DataView(await response.arrayBuffer());
-      if (!response.ok || raw.byteLength !== width * h * 2 || !canvas.current)
-        return;
-      const ctx = canvas.current.getContext("2d")!;
-      const frame = ctx.createImageData(width, h);
-      for (let i = 0; i < raw.byteLength; i += 2) {
-        const color = raw.getUint16(i);
-        frame.data[2 * i] = ((color >> 11) * 255) / 31;
-        frame.data[2 * i + 1] = (((color >> 5) & 63) * 255) / 63;
-        frame.data[2 * i + 2] = ((color & 31) * 255) / 31;
-        frame.data[2 * i + 3] = 255;
-      }
-      ctx.putImageData(frame, 0, 0);
+      const bytes = embedded
+        ? Uint8Array.from(
+            atob(document.getElementById("frame-" + width)!.textContent!),
+            (c) => c.charCodeAt(0),
+          ).buffer
+        : await fetch("./design/" + dimensions(width) + ".rgb565", {
+            signal: stop.signal,
+          }).then((r) => r.arrayBuffer());
+      if (canvas.current) drawPixels(canvas.current, new DataView(bytes));
     }
     void render().catch(() => {});
     return () => stop.abort();
@@ -99,19 +101,25 @@ function bytes(n: number, lang: Lang) {
 function Media({ item }: { item: Item }) {
   const Icon = icons[item.kind];
   const [failed, fail] = useState(false);
+  const fallback = (
+    <span className="symbol">
+      <Icon />
+      {item.kind !== "picture" && <AudioLines />}
+    </span>
+  );
+  if (embedded && item.kind === "picture" && !item.image)
+    return <Preview item={item} fallback={fallback} />;
   return item.image && !failed ? (
     <img
       src={item.image}
+      crossOrigin="anonymous"
       alt=""
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => fail(true)}
     />
   ) : (
-    <span className="symbol">
-      <Icon />
-      {item.kind !== "picture" && <AudioLines />}
-    </span>
+    fallback
   );
 }
 function Detail({
@@ -159,7 +167,12 @@ function Detail({
         <code>{name}</code>
         {item.preview && (
           <>
-            <audio controls preload="none" src={item.preview} />
+            <audio
+              controls
+              crossOrigin="anonymous"
+              preload="none"
+              src={item.preview}
+            />
             <small>{t.preview}</small>
           </>
         )}
@@ -227,10 +240,18 @@ function Detail({
               </>
             ) : (
               writable && (
-                <button className="primary" onClick={() => action("put")}>
-                  <Upload />
-                  {internal ? t.store : direct ? t.archiveUpload : t.toCard}
-                </button>
+                <>
+                  {embedded && !item.file && (
+                    <button onClick={() => action("prepare")}>
+                      <Download />
+                      {t.prepare}
+                    </button>
+                  )}
+                  <button className="primary" onClick={() => action("put")}>
+                    <Upload />
+                    {internal ? t.store : direct ? t.archiveUpload : t.toCard}
+                  </button>
+                </>
               )
             )}
           </div>
@@ -244,14 +265,18 @@ export function Library({
   device,
   info,
   disconnect,
+  prepared,
+  reconnect,
 }: {
+  prepared?: Prepared;
+  reconnect: (batch: Prepared) => void;
   device: Device;
   info: Inventory;
   disconnect: (msg: string) => void;
 }) {
   const { lang, t } = useLanguage();
   const [sd, setInv] = useState(info);
-  const [internal, switchStorage] = useState(!info.ready);
+  const [internal, switchStorage] = useState(prepared?.internal ?? !info.ready);
   const flash = device.flash;
   const p = flash?.pictures;
   const selected = p?.files.find((f) => f.selected);
@@ -282,12 +307,13 @@ export function Library({
         "/" + item.id + ".bin")
       : fileName(item, sd.width);
   async function install(c: Manifest, id: string, tones: number[]) {
+    if (embedded) return;
     let handedOff = false;
     const progress = (title: string, n: number) => setBusy({ title, n });
     try {
       progress(t.checkAudio, 1);
       const data = await prepareAudio(c, id, tones);
-      if (device.wire) {
+      if (device.wire instanceof Wire) {
         handedOff = true;
         await flashAudio(device.wire, data, progress, t);
         disconnect(t.audioDone);
@@ -311,8 +337,15 @@ export function Library({
       setBusy(undefined);
     }
   }
-  const [kind, change] = useState<Kind>("picture");
-  const [browse, show] = useState(false);
+  const [kind, change] = useState<Kind>(prepared?.kind ?? "picture");
+  type View = "installed" | "archive" | "library" | "local";
+  const [view, show] = useState<View>(prepared ? "local" : "installed");
+  const archiveTab = view === "archive";
+  const library = view === "library";
+  const browse = library || view === "local";
+  const [local, setLocal] = useState<Record<Kind, Item[]>>(
+    prepared ? { ...empty, [prepared.kind]: prepared.items } : empty,
+  );
   const [raw, setItems] = useState<Record<Kind, Item[]>>(empty);
   const items = useMemo(
     () => ({
@@ -322,13 +355,12 @@ export function Library({
     }),
     [raw, lang],
   );
-  const [loading, setLoading] = useState(true),
+  const [loading, setLoading] = useState(!embedded),
     [attempt, retry] = useState(0);
   const [term, search] = useState(""),
     [group, filter] = useState(""),
     [style, variant] = useState("");
-  const [detail, open] = useState<Item>(),
-    [selection, pick] = useState<Item[]>([]);
+  const [detail, open] = useState<Item>();
   const [message, notify] = useState("");
   useEffect(() => {
     notify("");
@@ -354,11 +386,14 @@ export function Library({
       if (header) header.inert = false;
     };
   }, [!!busy]);
+  // Only contact a public server after the Wi-Fi user opens the library.
+  const requested = embedded ? (library ? kind : null) : "all";
   useEffect(() => {
+    if (!requested) return;
     const controller = new AbortController();
     setLoading(true);
     Promise.allSettled(
-      categories.map(async (k) => {
+      (requested === "all" ? categories : [requested]).map(async (k) => {
         const found = await catalog(k, inv.width, controller.signal);
         if (!controller.signal.aborted)
           setItems((old) => ({ ...old, [k]: found }));
@@ -367,10 +402,11 @@ export function Library({
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [attempt, inv.width]);
+  }, [attempt, inv.width, requested]);
   const writable = inv.token !== undefined;
-  const [archiveTab, setArchiveTab] = useState(false);
-  const [archiveUpload, setArchiveUpload] = useState(false);
+  const [archiveUpload, setArchiveUpload] = useState(
+    prepared?.archive ?? false,
+  );
   const canArchive = !!inv.archive && writable;
   const direct = canArchive && browse && archiveUpload;
   const archived = (item: Item) =>
@@ -385,20 +421,43 @@ export function Library({
     archived(item) || inv.ids[item.kind].includes(item.id);
   const active = (item: Item) =>
     !archived(item) && inv.active[item.kind] === item.id;
-  const catalogItems = items[kind],
-    index = new Map(catalogItems.map((i) => [i.id, i]));
+  const [selection, pick] = useState<Item[]>(
+    () => prepared?.items.filter((i) => !installed(i)) ?? [],
+  );
+  const catalogItems = items[kind];
+  const browserItems =
+    view === "local" ? local[kind].map((i) => localize(i, lang)) : catalogItems;
+  const index = new Map(browserItems.map((i) => [i.id, i]));
+  const picker = useRef<HTMLInputElement>(null);
+  const pictures = useMemo(
+    () =>
+      new Map(
+        (internal
+          ? (p?.files.map(pictureId) ?? [])
+          : [...sd.ids.picture, ...(sd.archive?.picture ?? [])]
+        ).map((id) => [id, () => device.thumbnail(id, internal)]),
+      ),
+    [internal, p, sd, device],
+  );
   const source: Item[] = browse
-    ? catalogItems
-    : (archiveTab && inv.archive ? inv.archive : inv.ids)[kind].map(
-        (id) =>
-          index.get(id) ?? {
-            id,
-            kind,
-            title: id,
-            group: t.localFiles,
-            subtitle: internal ? t.localFile : t.cardFile,
-          },
-      );
+    ? browserItems
+    : (archiveTab && inv.archive ? inv.archive : inv.ids)[kind].map((id) => {
+        const online = index.get(id);
+        if (!embedded && online) return online;
+        const item: Item = {
+          id,
+          kind,
+          title: id,
+          group: t.localFiles,
+          subtitle: internal ? t.localFile : t.cardFile,
+        };
+        if (embedded && kind === "picture") {
+          item.thumbnail = pictures.get(id);
+          item.style = id.endsWith("-graphic") ? "graphic" : "painted";
+          return localize(item, lang);
+        }
+        return item;
+      });
   const groups = new Map<string, { name: string; n: number }>();
   for (const i of source) {
     const id = i.groupId ?? "local";
@@ -412,11 +471,12 @@ export function Library({
         norm(term.trim()),
       ),
   );
-  function navigate(k: Kind, b = false, inArchive = false) {
-    setArchiveTab(inArchive);
+  function navigate(k: Kind, next: View = "installed") {
+    if (embedded && (view !== next || k !== kind))
+      setLoading(next === "library");
     setArchiveUpload(false);
     change(k);
-    show(b);
+    show(next);
     filter("");
     variant("");
     search("");
@@ -477,6 +537,7 @@ export function Library({
       }
     };
     let completed = 0;
+    const batch: Item[] = [];
     try {
       for (const item of list) {
         signal.throwIfAborted();
@@ -488,11 +549,17 @@ export function Library({
                 : "") + item.title,
             n: Math.round(((completed + p) * 100) / list.length),
             cancel:
-              what === "put" || what === "export"
+              what === "put" || what === "export" || what === "prepare"
                 ? () => controller.abort()
                 : undefined,
           });
         update(0);
+        if (what === "prepare") {
+          const bytes = await encode(item, inv.width, signal, update);
+          signal.throwIfAborted();
+          batch.push(preparedItem(item, inv.width, bytes));
+          update(1);
+        }
         if (what === "put")
           await device.put(item, signal, update, internal, direct);
         if (what === "archive" || what === "restore")
@@ -512,6 +579,16 @@ export function Library({
         }
         completed++;
       }
+      if (what === "prepare") {
+        reconnect({
+          kind,
+          width: inv.width,
+          internal,
+          archive: direct,
+          items: batch,
+        });
+        return;
+      }
       notify(
         what === "archive" || (what === "put" && direct)
           ? t.archivedDone
@@ -529,12 +606,13 @@ export function Library({
       );
     } catch (e) {
       notify(
-        (completed ? t.partial.replace("{n}", String(completed)) + " " : "") +
-          (signal.aborted ? t.aborted : errorText(e, t)),
+        (completed && what !== "prepare"
+          ? t.partial.replace("{n}", String(completed)) + " "
+          : "") + (signal.aborted ? t.aborted : errorText(e, t)),
       );
     } finally {
       try {
-        await refresh();
+        if (what !== "prepare") await refresh();
       } catch (e) {
         disconnect(errorText(e, t));
       }
@@ -544,13 +622,23 @@ export function Library({
   }
   return (
     <>
-      <DeviceBar device={device} firmware={inv.firmware} paused={!!busy} />
+      <DeviceBar
+        device={device}
+        firmware={inv.firmware}
+        paused={!!busy || (embedded && library)}
+      />
       <main inert={!!busy}>
         <aside>
           <div className="device">
             <div className="online">
               <i />
-              {device.wire ? t.connected : t.simulated}
+              {embedded
+                ? library
+                  ? "Wi-Fi"
+                  : t.connected.replace("USB", "Wi-Fi")
+                : device.wire
+                  ? t.connected
+                  : t.simulated}
             </div>
             <Rosary width={inv.width} version={inv.firmware} />
             <div className="model">
@@ -584,6 +672,7 @@ export function Library({
               disabled={!sd.ready}
               aria-current={!internal ? "page" : undefined}
               onClick={() => {
+                if (internal && embedded) setLocal(empty);
                 switchStorage(false);
                 navigate("picture");
               }}
@@ -596,6 +685,7 @@ export function Library({
               disabled={!flash}
               aria-current={internal ? "page" : undefined}
               onClick={() => {
+                if (!internal && embedded) setLocal(empty);
                 switchStorage(true);
                 navigate("picture");
               }}
@@ -613,7 +703,14 @@ export function Library({
                   <button
                     key={k}
                     aria-current={kind === k ? "page" : undefined}
-                    onClick={() => navigate(k)}
+                    onClick={() =>
+                      navigate(
+                        k,
+                        embedded && library && !internal
+                          ? "library"
+                          : "installed",
+                      )
+                    }
                   >
                     <Icon />
                     <span>
@@ -657,7 +754,7 @@ export function Library({
               title={t.reload}
               onClick={() => {
                 retry(attempt + 1);
-                void run("refresh");
+                if (!embedded || !library) void run("refresh");
               }}
             >
               <RefreshCw />
@@ -706,14 +803,23 @@ export function Library({
                 {canArchive && (
                   <button
                     aria-pressed={archiveTab}
-                    onClick={() => navigate(kind, false, true)}
+                    onClick={() => navigate(kind, "archive")}
                   >
                     {t.archive} ({inv.archive![kind].length})
                   </button>
                 )}
+                {embedded && (
+                  <button
+                    aria-pressed={view === "local"}
+                    onClick={() => navigate(kind, "local")}
+                  >
+                    {t.localFiles}{" "}
+                    {local[kind].length ? "(" + local[kind].length + ")" : ""}
+                  </button>
+                )}
                 <button
-                  aria-pressed={browse}
-                  onClick={() => navigate(kind, true)}
+                  aria-pressed={library}
+                  onClick={() => navigate(kind, "library")}
                 >
                   {t.library}{" "}
                   {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
@@ -745,7 +851,7 @@ export function Library({
                     onChange={(e) => search(e.target.value)}
                   />
                 </label>
-                {kind !== "tone" && (
+                {kind !== "tone" && (!embedded || groups.size > 1) && (
                   <select
                     aria-label={t.category}
                     value={group}
@@ -762,7 +868,7 @@ export function Library({
                     ))}
                   </select>
                 )}
-                {kind === "picture" && (
+                {kind === "picture" && view !== "local" && (
                   <select
                     aria-label={t.style}
                     value={style}
@@ -774,9 +880,12 @@ export function Library({
                   </select>
                 )}
               </div>
-              {!catalogItems.length && (
+              {embedded && library && catalogItems.length > 0 && (
+                <p className="hint">{t.clientInternet}</p>
+              )}
+              {(!embedded || library) && !catalogItems.length && (
                 <p className="hint">
-                  {loading ? t.loading : t.offline}{" "}
+                  {loading ? t.loading : embedded ? t.switchNetwork : t.offline}{" "}
                   {!loading && (
                     <button onClick={() => retry(attempt + 1)}>
                       {t.retry}
@@ -805,8 +914,48 @@ export function Library({
                     {t.all}
                   </button>
                 )}
-                {!browse && writable && (
-                  <button className="link" onClick={() => navigate(kind, true)}>
+                {embedded && !library && writable && (
+                  <>
+                    <input
+                      hidden
+                      type="file"
+                      multiple
+                      ref={picker}
+                      aria-label={t.add}
+                      accept={extensions(kind, inv.width, internal)}
+                      onChange={(e) => {
+                        const input = e.currentTarget;
+                        if (!input.files?.length) return;
+                        try {
+                          const files = localFiles(
+                            input.files,
+                            kind,
+                            input.accept,
+                          );
+                          navigate(kind, "local");
+                          setLocal((old) => ({ ...old, [kind]: files }));
+                          pick(files.filter((i) => !installed(i)));
+                        } catch (e) {
+                          notify(errorText(e, t));
+                        } finally {
+                          input.value = "";
+                        }
+                      }}
+                    />
+                    <button
+                      className="link"
+                      onClick={() => picker.current?.click()}
+                    >
+                      <Plus />
+                      {t.add}
+                    </button>
+                  </>
+                )}
+                {!embedded && !browse && writable && (
+                  <button
+                    className="link"
+                    onClick={() => navigate(kind, "library")}
+                  >
                     <Plus />
                     {t.add}
                   </button>
@@ -858,11 +1007,18 @@ export function Library({
                   );
                 })}
               </div>
-              {!visible.length && (!loading || source.length > 0) && (
-                <div className="nothing">
-                  {source.length ? t.noResults : t.empty}
-                </div>
+              {view === "local" && !source.length && (
+                <p className="hint">
+                  {extensions(kind, inv.width, internal).split(",").join(" · ")}
+                </p>
               )}
+              {!visible.length &&
+                (!loading || source.length > 0 || (embedded && !library)) &&
+                !(embedded && library && !source.length) && (
+                  <div className="nothing">
+                    {source.length ? t.noResults : t.empty}
+                  </div>
+                )}
               {selection.length > 0 && (
                 <div className="selection">
                   <button
@@ -875,6 +1031,12 @@ export function Library({
                   <strong>
                     {t.chosen.replace("{n}", String(selection.length))}
                   </strong>
+                  {embedded && library && (
+                    <button onClick={() => run("prepare", selection)}>
+                      <Download />
+                      {t.prepare}
+                    </button>
+                  )}
                   <button
                     className="primary"
                     onClick={() =>

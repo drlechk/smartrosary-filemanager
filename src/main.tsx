@@ -1,6 +1,9 @@
+import type { Prepared } from "../embedded/files";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Unplug, Usb } from "lucide-react";
+import { WifiWire } from "../embedded/wifi";
+import { embedded } from "./environment";
+import { Unplug, Usb, Wifi } from "lucide-react";
 import scenery from "./splash.html?raw";
 import halo from "./halo.svg?raw";
 import { Wire, type Inventory } from "./serial";
@@ -69,6 +72,7 @@ function Theme() {
 }
 function Footer() {
   const { lang, t } = useLanguage();
+  if (embedded) return null;
   const stamp = new Date(document.lastModified);
   return (
     <footer className="footer">
@@ -130,11 +134,23 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
       }}
     />
   );
-  const [session, start] = useState<{ device: Device; info: Inventory }>();
+  const [pending, keep] = useState<Prepared>();
+  const [session, start] = useState<{
+    device: Device;
+    info: Inventory;
+    prepared?: Prepared;
+  }>();
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState("");
   const generation = useRef(0);
   const current = useRef<Device | undefined>(undefined);
+  function reconnect(batch: Prepared) {
+    // The client may now be on a different network. Do not send the old
+    // session token there. Leaving the AP already invalidates it on-device.
+    current.current = undefined;
+    keep(batch);
+    disconnect();
+  }
   function disconnect(message = "") {
     generation.current++;
     const device = current.current;
@@ -149,16 +165,20 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, []);
-  async function connect(demo = false) {
+  async function connect(demo = false, pin = "") {
     const id = ++generation.current;
     setError("");
     setProgress(0);
     try {
-      const wire = demo
-        ? undefined
-        : await Wire.open(() => {
-            if (generation.current === id) disconnect("lost");
-          });
+      const lost = () => {
+        if (generation.current === id)
+          disconnect(embedded ? t.pinFail : "lost");
+      };
+      const wire = embedded
+        ? await WifiWire.open(pin, lost)
+        : demo
+          ? undefined
+          : await Wire.open(lost);
       if (id !== generation.current) {
         await wire?.close();
         return;
@@ -168,7 +188,19 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
       const info = await device.load((n) => {
         if (id === generation.current) setProgress(n);
       });
-      if (id === generation.current) start({ device, info });
+      if (id !== generation.current) return;
+      if (
+        pending &&
+        ((pending.kind === "picture" && pending.width !== info.width) ||
+          (!pending.internal && info.token === undefined) ||
+          (pending.internal && !device.flash) ||
+          (pending.archive && !info.archive))
+      ) {
+        disconnect(t.incompatible);
+        return;
+      }
+      start({ device, info, prepared: pending });
+      keep(undefined);
     } catch (e) {
       if (id === generation.current) disconnect(errorText(e, t));
     }
@@ -195,24 +227,72 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
           <div className="splash-subtitle">File Manager</div>
           <div className="splash-action">
             {progress === undefined ? (
-              <>
-                <button id="splashConnect" onClick={() => connect()}>
-                  <Usb />
-                  {t.connect}
-                </button>
-                <p id="splashStatus" role="status">
-                  {(error === "lost" ? t.lost : error) ||
-                    ("serial" in navigator ? t.help : t.browser)}
-                </p>
-                <button className="demo" onClick={() => connect(true)}>
-                  {t.demo}
-                </button>
-              </>
+              embedded ? (
+                <form
+                  className="pinForm"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = event.currentTarget;
+                    const pin = String(new FormData(form).get("pin"));
+                    form.reset();
+                    void connect(false, pin);
+                  }}
+                >
+                  {pending && (
+                    <div className="prepared">
+                      {t.returnWifi}{" "}
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          keep(undefined);
+                          setError("");
+                        }}
+                      >
+                        {t.cancel}
+                      </button>
+                    </div>
+                  )}
+                  <input
+                    name="pin"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]{4}"
+                    required
+                    maxLength={4}
+                    autoComplete="off"
+                    placeholder="PIN"
+                    aria-label="PIN"
+                  />
+                  <button id="splashConnect">
+                    <Wifi />
+                    {t.unlock}
+                  </button>
+                  <p id="splashStatus" role="status">
+                    {(error === "lost" ? t.lost : error) || t.pinHelp}
+                  </p>
+                </form>
+              ) : (
+                <>
+                  <button id="splashConnect" onClick={() => connect()}>
+                    <Usb />
+                    {t.connect}
+                  </button>
+                  <p id="splashStatus" role="status">
+                    {(error === "lost" ? t.lost : error) ||
+                      ("serial" in navigator ? t.help : t.browser)}
+                  </p>
+                  <button className="demo" onClick={() => connect(true)}>
+                    {t.demo}
+                  </button>
+                </>
+              )
             ) : (
               <>
                 <progress max={100} value={progress} />
                 <div role="status">
-                  {progress > 0 ? t.reading : t.waiting} · {progress} %
+                  {embedded || progress > 0 ? t.reading : t.waiting} ·{" "}
+                  {progress} %
                 </div>
               </>
             )}
@@ -250,7 +330,7 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
           </button>
         </div>
       </header>
-      <Library {...session} disconnect={disconnect} />
+      <Library {...session} disconnect={disconnect} reconnect={reconnect} />
       <Footer />
     </>
   );

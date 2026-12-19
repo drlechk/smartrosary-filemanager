@@ -160,6 +160,7 @@ export async function flashAudio(
   progress: Progress,
   t: Messages = messages.de,
 ) {
+  if (import.meta.env.MODE === "device") throw new Problem("unsupported");
   const { ESPLoader, Transport } = await import("esptool-js");
   const port = await wire.releaseForFlash();
   const transport = new Transport(port);

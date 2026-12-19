@@ -1,6 +1,7 @@
+import { WifiWire } from "../embedded/wifi";
 import { Problem } from "./i18n";
 import { firmwareVersion, Wire, inspect, type Inventory } from "./serial";
-import { encode, key, type Item } from "./media";
+import { drawPixels, encode, key, type Item } from "./media";
 import { checked, slug } from "./packing";
 
 import { demoFlash, inspectFlash, pictureId, type Flash } from "./internal";
@@ -11,13 +12,13 @@ export class Device {
   flash?: Flash;
   private stored = new Map<string, Uint8Array<ArrayBuffer>>();
   private snapshot?: Inventory;
-  constructor(readonly wire?: Wire) {}
+  constructor(readonly wire?: Wire | WifiWire) {}
   async load(progress: Progress) {
     if (this.wire) {
       this.snapshot = await inspect(this.wire, (n) =>
         progress(Math.round(n * 0.82)),
       );
-      if (!this.snapshot.firmware) {
+      if (!this.snapshot.firmware && this.wire instanceof Wire) {
         const { settings } = await this.wire
           .json("settings.snapshot")
           .catch(() => ({ settings: undefined }));
@@ -93,6 +94,31 @@ export class Device {
     if (!row) throw new Problem("missing");
     return row;
   }
+  private previews = new Map<string, string>();
+  async thumbnail(id: string, internal: boolean) {
+    const key = (internal ? "flash:" : "sd:") + id;
+    const cached = this.previews.get(key);
+    if (cached) return cached;
+    const ref = internal ? this.find(id).handle : "picture " + slug(id);
+    const { data } = await this.file(
+      (!internal && this.archived({ kind: "picture", id })
+        ? "archive-thumb "
+        : "thumb ") + ref,
+      internal,
+    );
+    const width = this.snapshot!.width / 8;
+    const height = 816 / 8 - width;
+    if (typeof data !== "string") throw new Problem("invalid");
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    if (bytes.length !== width * height * 2) throw new Problem("invalid");
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    drawPixels(canvas, new DataView(bytes.buffer));
+    const url = canvas.toDataURL();
+    this.previews.set(key, url);
+    return url;
+  }
   private archived(item: Pick<Item, "kind" | "id">) {
     return this.snapshot?.archive?.[item.kind].includes(item.id) ?? false;
   }
@@ -132,9 +158,12 @@ export class Device {
     const id = reset ? "" : slug(item.id);
     if (!this.wire) this.snapshot!.active[item.kind] = id;
     else if (item.kind === "tone") await this.file("tone tone " + id);
+    else if (this.wire instanceof WifiWire)
+      await this.file("choose " + item.kind + " " + (id || "."));
     else await this.wire.json("sd.select", { kind: item.kind, id });
   }
   async remove(item: Item, internal = false) {
+    this.previews.delete((internal ? "flash:" : "sd:") + item.id);
     if (internal) {
       const row = this.find(item.id);
       const pics = this.flash!.pictures;

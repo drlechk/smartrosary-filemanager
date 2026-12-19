@@ -1,6 +1,6 @@
 import { Problem, messages, type Lang } from "./i18n";
 import { z } from "zod";
-import { packTheme, packVoice, pixels, slug } from "./packing";
+import { checked, packTheme, packVoice, pixels, slug } from "./packing";
 const audio = "https://drlechk.github.io/smartrosary-audio/";
 const installer = "https://drlechk.github.io/smartrosary-web-installer/";
 const gallery =
@@ -41,6 +41,8 @@ export type Item = {
   group: string;
   subtitle: string;
   image?: string;
+  file?: File;
+  thumbnail?: () => Promise<string>;
   groupId?: string;
   style?: "painted" | "graphic";
   titles?: Record<string, string>;
@@ -62,10 +64,11 @@ export const norm = (s: string) =>
     .normalize("NFD")
     .replace(/\p{M}/gu, "");
 export const dimensions = (w: Width) => w + "x" + (816 - w);
-async function request(url: string, signal: AbortSignal) {
+async function request(url: string, signal: AbortSignal, timeout = 25000) {
   const r = await fetch(url, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     credentials: "omit",
+    redirect: "error",
     referrerPolicy: "no-referrer",
   });
   if (!r.ok) throw new Problem("download", " (" + r.status + ")");
@@ -98,6 +101,7 @@ const places: Record<string, string> = {
 };
 export function localize(i: Item, lang: Lang): Item {
   const t = messages[lang];
+  if (i.file) return { ...i, group: t.localFiles };
   if (i.voice) {
     const group =
       new Intl.DisplayNames(lang, { type: "language" }).of(i.groupId!) ??
@@ -138,7 +142,8 @@ export async function catalog(
   w: Width,
   signal: AbortSignal,
 ): Promise<Item[]> {
-  const json = async (url: string) => (await request(url, signal)).json();
+  const json = async (url: string) =>
+    (await request(url, signal, 12000)).json();
   if (kind === "voice") {
     const languages = z
       .array(
@@ -235,19 +240,43 @@ export async function encode(
   if (item.voice)
     return packVoice(item.voice, read, (n, total) => progress(n / total));
   if (item.tone) return packTheme(item.tone, read);
-  if (!item.image) throw new Problem("missing");
-  const bitmap = await createImageBitmap(new Blob([await read(item.image)]));
+  if (item.file && !/\.(png|jpe?g)$/i.test(item.file.name)) {
+    const data = new Uint8Array(await item.file.arrayBuffer());
+    return /\.bin$/i.test(item.file.name) ? checked(data) : data;
+  }
+  if (!item.file && !item.image) throw new Problem("missing");
+  const bitmap = await createImageBitmap(
+    item.file ?? new Blob([await read(item.image!)]),
+  );
   try {
     const h = 816 - w;
-    if (bitmap.width !== w || bitmap.height !== h)
+    if (!item.file && (bitmap.width !== w || bitmap.height !== h))
       throw new Problem("incompatible");
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d")!;
-    ctx.drawImage(bitmap, 0, 0);
+    const scale = Math.max(w / bitmap.width, h / bitmap.height);
+    const dw = bitmap.width * scale,
+      dh = bitmap.height * scale;
+    ctx.drawImage(bitmap, (w - dw) / 2, (h - dh) / 2, dw, dh);
     return pixels(ctx.getImageData(0, 0, w, h).data, w, h);
   } finally {
     bitmap.close();
   }
+}
+
+export function drawPixels(canvas: HTMLCanvasElement, raw: DataView) {
+  if (raw.byteLength !== canvas.width * canvas.height * 2)
+    throw new Problem("invalid");
+  const ctx = canvas.getContext("2d")!;
+  const frame = ctx.createImageData(canvas.width, canvas.height);
+  for (let i = 0; i < raw.byteLength; i += 2) {
+    const color = raw.getUint16(i);
+    frame.data[2 * i] = ((color >> 11) * 255) / 31;
+    frame.data[2 * i + 1] = (((color >> 5) & 63) * 255) / 63;
+    frame.data[2 * i + 2] = ((color & 31) * 255) / 31;
+    frame.data[2 * i + 3] = 255;
+  }
+  ctx.putImageData(frame, 0, 0);
 }

@@ -26,7 +26,10 @@ export type Flash = {
 };
 export const pictureId = (file: Flash["pictures"]["files"][number]) =>
   file.key.replace(/-g$/, "-graphic");
-export async function inspectFlash(wire: Wire, token: number): Promise<Flash> {
+export async function inspectFlash(
+  wire: Pick<Wire, "file">,
+  token: number,
+): Promise<Flash> {
   const pictures = pics.parse(await wire.file(token, "flash list"));
   if (
     pictures.used > pictures.total ||

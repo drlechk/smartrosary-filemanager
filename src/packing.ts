@@ -1,3 +1,4 @@
+import { sha256 } from "@noble/hashes/sha2.js";
 import { Problem } from "./messages";
 // Adapted from smartrosary-dashboard/js/sd-package.js. Keep in sync with SdFormat.h.
 import type { Voice, Tone } from "./media";
@@ -111,10 +112,11 @@ export async function packTheme(theme: Tone, read: Read) {
   )
     throw new Problem("invalid");
   const bytes = await read(installer + theme.path);
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(hash), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
+  // The HTTP hotspot is not a secure context, so Web Crypto may be absent.
+  const hash = globalThis.crypto?.subtle
+    ? new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
+    : sha256(bytes);
+  const hex = Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
   if (hex !== theme.sha256) throw new Problem("checksum");
   return checked(bytes);
 }

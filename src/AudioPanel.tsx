@@ -1,3 +1,4 @@
+import { embedded } from "./environment";
 import { useEffect, useState } from "react";
 import type { Flash } from "./internal";
 import { audioCatalog, audioSize, type Manifest } from "./audio";
@@ -31,6 +32,7 @@ export function AudioPanel({
     [error, warn] = useState<unknown>(null),
     [confirm, ask] = useState(false);
   useEffect(() => {
+    if (embedded) return;
     let mounted = true;
     audioCatalog()
       .then((c) => {
@@ -79,84 +81,94 @@ export function AudioPanel({
             ))}
         </ul>
       </details>
-      <h2>{t.replace}</h2>
-      <p>{t.selectPack}</p>
-      {error != null && <p role="alert">{errorText(error, t)}</p>}
-      {catalog && item && (
+      {embedded ? (
+        <p>{t.replace} · USB</p>
+      ) : (
         <>
-          <fieldset disabled={confirm}>
-            <label>
-              {t.voicePack}
-              <select value={id} onChange={(e) => voice(e.target.value)}>
-                {catalog.items.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {label(v)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {preview && <audio controls preload="none" src={preview} />}
-            <h3>
-              {t.tone} · {selected.length} / 3
-            </h3>
-            <div className="toneChoice">
-              {catalog.themes.map((t) => {
-                const checked = selected.includes(t.id);
-                const sample = tones.find((x) => x.tone?.id === t.id)?.preview;
-                return (
-                  <div key={t.id}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={!checked && selected.length >= 3}
-                        onChange={() =>
-                          select(
-                            checked
-                              ? selected.filter((i) => i !== t.id)
-                              : [...selected, t.id],
-                          )
-                        }
-                      />
-                      {t.names[lang] ?? t.names.en ?? t.names.de}
-                    </label>
-                    {sample && <audio controls preload="none" src={sample} />}
+          <h2>{t.replace}</h2>
+          <p>{t.selectPack}</p>
+          {error != null && <p role="alert">{errorText(error, t)}</p>}
+          {catalog && item && (
+            <>
+              <fieldset disabled={confirm}>
+                <label>
+                  {t.voicePack}
+                  <select value={id} onChange={(e) => voice(e.target.value)}>
+                    {catalog.items.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {label(v)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {preview && <audio controls preload="none" src={preview} />}
+                <h3>
+                  {t.tone} · {selected.length} / 3
+                </h3>
+                <div className="toneChoice">
+                  {catalog.themes.map((t) => {
+                    const checked = selected.includes(t.id);
+                    const sample = tones.find(
+                      (x) => x.tone?.id === t.id,
+                    )?.preview;
+                    return (
+                      <div key={t.id}>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!checked && selected.length >= 3}
+                            onChange={() =>
+                              select(
+                                checked
+                                  ? selected.filter((i) => i !== t.id)
+                                  : [...selected, t.id],
+                              )
+                            }
+                          />
+                          {t.names[lang] ?? t.names.en ?? t.names.de}
+                        </label>
+                        {sample && (
+                          <audio controls preload="none" src={sample} />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {!fits && <p role="alert">{t.fits}</p>}
+              {confirm ? (
+                <div className="hint" role="alert">
+                  <strong>{label(item)}</strong>
+                  <p>
+                    {chosen
+                      .map((t) => t.names[lang] ?? t.names.en ?? t.names.de)
+                      .join(" · ")}
+                  </p>
+                  <p>{t.warning}</p>
+                  <div className="actions">
+                    <button onClick={() => ask(false)}>{t.cancel}</button>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        ask(false);
+                        install(catalog, id, selected);
+                      }}
+                    >
+                      {demo ? t.simulate : t.overwrite}
+                    </button>
                   </div>
-                );
-              })}
-            </div>
-          </fieldset>
-          {!fits && <p role="alert">{t.fits}</p>}
-          {confirm ? (
-            <div className="hint" role="alert">
-              <strong>{label(item)}</strong>
-              <p>
-                {chosen
-                  .map((t) => t.names[lang] ?? t.names.en ?? t.names.de)
-                  .join(" · ")}
-              </p>
-              <p>{t.warning}</p>
-              <div className="actions">
-                <button onClick={() => ask(false)}>{t.cancel}</button>
+                </div>
+              ) : (
                 <button
-                  className="danger"
-                  onClick={() => {
-                    ask(false);
-                    install(catalog, id, selected);
-                  }}
+                  className="primary"
+                  disabled={!fits}
+                  onClick={() => ask(true)}
                 >
-                  {demo ? t.simulate : t.overwrite}
+                  {t.review}
                 </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              className="primary"
-              disabled={!fits}
-              onClick={() => ask(true)}
-            >
-              {t.review}
-            </button>
+              )}
+            </>
           )}
         </>
       )}

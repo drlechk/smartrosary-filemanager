@@ -38,9 +38,24 @@ Der Archivbereich erscheint bei angeschlossener SD-Karte mit kompatibler Firmwar
 
 ## Lokaler WLAN-Zugang im Entwicklungszweig
 
-Die rechteckigen Modelle können eine kompakte Oberfläche direkt aus der Firmware bereitstellen. Im File Manager einmal `npm ci` ausführen. `npm run build:device` erstellt die eigenständige Seite in `dist-device/index.html.gz`. Der Firmware-Bau verwendet dasselbe Skript mit einem eigenen Ausgabeordner. Die GitHub-Pages-Seite bleibt die USB-Variante.
+Die rechteckigen Modelle liefern dieselbe Oberfläche wie die USB-Webseite direkt aus der Firmware. Gerätestatus, Speicherwahl, Suche, Bildkacheln und Dateidetails nutzen die gemeinsamen Komponenten. Die Vorschaubilder stammen vom Rosary. Im Hotspot wählst du über **Hinzufügen** lokale Dateien für die Übertragung aus. Die Uhrzeitsynchronisation und das Ersetzen der internen Audiopartition bleiben der USB-Webseite vorbehalten.
 
-1. Im Gerätemenü vor der SD-Karte **Offenes WLAN** einschalten. Das Netz über den QR-Code oder über den angezeigten Namen wählen und auch ohne Internet verbunden bleiben.
+### Mediathek über die Internetverbindung des Smartphones oder Computers
+
+**Mediathek** lädt den Katalog der gewählten Kategorie über die Internetverbindung des Browsers. Dabei können mobile Daten anfallen. Wähle Hintergründe, Sprachpakete oder Hinweistöne mit **+** aus und tippe auf **Übertragen**. Die Auswahl wird über das lokale WLAN an den Rosary gesendet.
+
+Falls Internet und Rosary-WLAN nicht gleichzeitig funktionieren, öffne den File Manager im normalen Browser und lasse den Tab geöffnet.
+
+1. Wähle den Zielspeicher, die Kategorie und **Mediathek**. Wechsle zu mobilen Daten oder einem WLAN mit Internet und tippe auf **Erneut versuchen**.
+2. Markiere die gewünschten Inhalte und tippe auf **Zwischenspeichern**. Die fertigen Dateien bleiben im geöffneten Tab. Schließen oder Neuladen verwirft die Auswahl.
+3. Schalte bei Bedarf Wi-Fi am Rosary wieder ein. Verbinde dich erneut und gib die aktuelle PIN im selben Tab ein.
+4. Prüfe unter **Lokale Dateien** die vorausgewählten Dateien und das Ziel. Starte die Übertragung mit **Übertragen** oder **Archivieren**.
+
+### Einrichtung und lokale Dateien
+
+Im File Manager einmal `npm ci` ausführen. `npm run build:device` erstellt die eigenständige Seite in `dist-device/index.html.gz`. Der Firmware-Bau verwendet dasselbe Skript mit einem eigenen Ausgabeordner. Die GitHub-Pages-Seite bleibt die USB-Variante.
+
+1. Im Gerätemenü vor der SD-Karte **Wi-Fi** einschalten. Das Netz über den QR-Code oder über den angezeigten Namen wählen und auch ohne Internet verbunden bleiben.
 2. Im Browser `http://192.168.4.1/` öffnen und die vierstellige PIN vom Gerät eingeben. Nur in vertrauter Umgebung verwenden. WLAN und HTTP sind unverschlüsselt, auch die PIN ist mitlesbar.
 3. Bilder als PNG oder JPEG werden mittig auf das Displayformat zugeschnitten. Für gespeicherte Dateien das passende Format wählen. Hochformat verwendet `.srp`, Querformat `.srl`, Sprachpakete `.srv` und Hinweistöne `.srt`. Den zweistelligen Dateinamen eines gesicherten Tons beibehalten. Die interne Audiopartition wird ausschließlich über USB ersetzt.
 4. Über **Trennen** abmelden und das WLAN am Gerät ausschalten. Ohne verbundenen WLAN-Client endet der Hotspot standardmäßig nach 60 Sekunden. Solange das Telefon noch im WLAN ist, läuft dieser Timer nicht.

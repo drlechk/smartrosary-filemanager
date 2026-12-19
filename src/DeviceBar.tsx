@@ -1,3 +1,4 @@
+import { embedded } from "./environment";
 import { useState, useEffect, useRef } from "react";
 import {
   BatteryCharging,
@@ -76,7 +77,11 @@ export function DeviceBar({
         if (stopped) return;
         if (!initialized.current) {
           initialized.current = true;
-          if (device.wire && (sync > 0 || Math.abs(status.rtc - now()) > 2)) {
+          if (
+            !embedded &&
+            device.wire &&
+            (sync > 0 || Math.abs(status.rtc - now()) > 2)
+          ) {
             save(true);
             await device.wire.json("device.time.set", { epoch: now() });
             status = await read();
@@ -150,16 +155,18 @@ export function DeviceBar({
           {t.statusError} {errorText(error, t)}
         </small>
       )}
-      <button
-        disabled={paused || saving}
-        onClick={() => {
-          initialized.current = false;
-          inc((x) => x + 1);
-        }}
-      >
-        <RefreshCw />
-        {saving ? t.sync : t.clock}
-      </button>
+      {!embedded && (
+        <button
+          disabled={paused || saving}
+          onClick={() => {
+            initialized.current = false;
+            inc((x) => x + 1);
+          }}
+        >
+          <RefreshCw />
+          {saving ? t.sync : t.clock}
+        </button>
+      )}
     </div>
   );
 }

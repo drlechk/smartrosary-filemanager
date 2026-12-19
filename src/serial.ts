@@ -1,8 +1,8 @@
 import { Problem, type Messages } from "./i18n";
 import { readArchive } from "./archive";
 import { z } from "zod";
-type Packet = Record<string, unknown>;
-const errors: Record<string, keyof Messages> = {
+export type Packet = Record<string, unknown>;
+export const errors: Record<string, keyof Messages> = {
   last_wallpaper: "last",
   full: "full",
   device_busy: "busy",

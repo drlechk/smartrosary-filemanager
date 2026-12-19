@@ -1,3 +1,4 @@
+import react from "@vitejs/plugin-react";
 import { build } from "vite";
 import { gzipSync } from "node:zlib";
 import { readFileSync, mkdirSync, writeFileSync, existsSync } from "node:fs";
@@ -5,36 +6,71 @@ import { dirname } from "node:path";
 const target = process.argv[2] || "dist-device/index.html.gz";
 const result = await build({
   configFile: false,
+  mode: "device",
+  plugins: [react()],
   define: { "process.env.NODE_ENV": JSON.stringify("production") },
   logLevel: "error",
   build: {
     copyPublicDir: false,
     write: false,
-    lib: { entry: "embedded/main.ts", name: "FileManager", formats: ["iife"] },
+    lib: { entry: "src/main.tsx", name: "FileManager", formats: ["iife"] },
   },
 });
 const [{ output }] = [result].flat();
-if (output.length !== 1 || output[0].type !== "chunk")
-  throw Error("Expected one offline script");
-const font = readFileSync("public/design/manrope.woff2").toString("base64");
-const css =
-  readFileSync("embedded/style.css", "utf8") +
-  readFileSync("public/design/theme.css", "utf8").replace(
+const script = output.find((o) => o.type === "chunk");
+const styles = output.find(
+  (o) => o.type === "asset" && o.fileName.endsWith(".css"),
+);
+if (output.length !== 2 || !script || !styles)
+  throw Error("Expected one offline script and stylesheet");
+const read = (path) => readFileSync(path, "utf8");
+const base64 = (path) => readFileSync(path).toString("base64");
+const logo = base64("public/favicon.svg");
+const css = [styles.source, read("embedded/style.css")].join("\n");
+const widths = process.argv[3] ? [Number(process.argv[3])] : [368, 448];
+if (!widths.every((w) => w === 368 || w === 448))
+  throw Error("Unsupported panel");
+const frames = widths
+  .map(
+    (w) =>
+      `<script type="application/octet-stream" id="frame-${w}">${base64("public/design/" + w + "x" + (816 - w) + ".rgb565")}</script>`,
+  )
+  .join("");
+const notices = ["public/THIRD-PARTY.txt", "public/design/Manrope-LICENSE.txt"]
+  .map(read)
+  .join("\n");
+const page = read("index.html")
+  .replace(
+    "</head>",
+    () => "<!--\n" + notices.replaceAll("-->", "-- >") + "\n--></head>",
+  )
+  .replaceAll(
+    /<link rel="stylesheet" href="(\/design\/[^"]+)">/g,
+    (_, path) => "<style>" + read("public" + path) + "</style>",
+  )
+  .replace(
+    '<script type="module" src="/src/main.tsx"></script>',
+    () =>
+      "<style>" +
+      css +
+      "</style>" +
+      frames +
+      "<script>" +
+      script.code.replace(/<\/script/gi, "<\\/script") +
+      "</script>",
+  )
+  .replaceAll(/\.?\/favicon\.svg/g, "data:image/svg+xml;base64," + logo)
+  .replaceAll(
     "manrope.woff2",
-    "data:font/woff2;base64," + font,
-  ) +
-  readFileSync("src/masthead.css", "utf8");
-const logo = readFileSync("public/favicon.svg").toString("base64");
-const page =
-  '<!doctype html><html data-site="filemanager"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Rosary · File Manager</title><style>' +
-  css +
-  '</style><body><header class="sr-mast"><a class="sr-home" target="_blank" rel="noopener noreferrer" aria-label="Smart Rosary · File Manager"><img alt="" src="data:image/svg+xml;base64,' +
-  logo +
-  '"><span class="sr-wordmark">Smart Rosary<span>File Manager</span></span></a><div class="sr-tools"><button id="sr-mode"></button><select class="sr-language"></select></div></header><main><section></section><progress hidden></progress><p role="status"></p></main><script>' +
-  output[0].code.replace(/<\/script/gi, "<\\/script") +
-  "</script></body></html>";
+    "data:font/woff2;base64," + base64("public/design/manrope.woff2"),
+  )
+  .replaceAll(
+    /\/design\/(sky|night)\.svg/g,
+    (_, name) =>
+      "data:image/svg+xml;base64," + base64("public/design/" + name + ".svg"),
+  );
 const gz = gzipSync(page, { level: 9 });
-if (gz.length > 65000) throw Error("Offline page too large");
+if (gz.length > 384 * 1024) throw Error("Offline page too large");
 mkdirSync(dirname(target), { recursive: true });
 if (!existsSync(target) || !readFileSync(target).equals(gz))
   writeFileSync(target, gz);

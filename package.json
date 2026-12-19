@@ -12,6 +12,7 @@
   "type": "module",
   "private": true,
   "dependencies": {
+    "@noble/hashes": "^2.5.0",
     "esptool-js": "^0.7.1",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
