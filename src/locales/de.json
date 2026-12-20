@@ -1,4 +1,11 @@
 {
+  "mysteryPack": "20 Rosenkranzgeheimnisse",
+  "packHelp": "Ein Bild für jedes Gesätz. Das Paket aktiviert den automatischen Bildwechsel von der SD-Karte. Archivierte Motive werden wieder aktiviert.",
+  "packWifi": "Über WLAN geht die Übertragung deutlich schneller als über Bluetooth.",
+  "packOff": "Paket ausschalten",
+  "packInstall": "Installieren und aktivieren",
+  "packActive": "Paket aktiv",
+  "packSpace": "Nicht genug Platz auf der SD-Karte.",
   "archive": "Archiv",
   "archiveAction": "Archivieren",
   "enableAsset": "Aktivieren",

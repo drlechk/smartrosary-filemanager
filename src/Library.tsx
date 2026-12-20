@@ -1,3 +1,4 @@
+import { plan, styles } from "./mysteries";
 import { embedded } from "./environment";
 import { Wire } from "./serial";
 import {
@@ -428,6 +429,23 @@ export function Library({
   const browserItems =
     view === "local" ? local[kind].map((i) => localize(i, lang)) : catalogItems;
   const index = new Map(browserItems.map((i) => [i.id, i]));
+  const packs =
+    !internal &&
+    kind === "picture" &&
+    !archiveTab &&
+    !direct &&
+    (!embedded || library || prepared?.kind === "picture")
+      ? styles.slice(1).flatMap((style) => {
+          const batch = plan(
+            sd,
+            prepared?.kind === "picture" && !library
+              ? prepared.items
+              : catalogItems,
+            style,
+          );
+          return batch ? [{ style, ...batch }] : [];
+        })
+      : [];
   const picker = useRef<HTMLInputElement>(null);
   const pictures = useMemo(
     () =>
@@ -492,6 +510,7 @@ export function Library({
   }
   async function run(what: string, list: Item[] = []) {
     if (task.current) return;
+    const pack = what.startsWith("pack:") ? what.slice(5) : "";
     if (
       ((what === "put" && !direct) || what === "restore") &&
       list.length > room
@@ -515,6 +534,12 @@ export function Library({
       )
         throw new Problem("changed");
       setInv(state);
+      if (
+        pack &&
+        activated &&
+        (state.pack === undefined || styles[state.pack] !== pack)
+      )
+        notify(t.notConfirmed);
       pick([]);
       if (
         completed &&
@@ -536,6 +561,7 @@ export function Library({
         if (!chosen) notify(t.notConfirmed);
       }
     };
+    let activated = false;
     let completed = 0;
     const batch: Item[] = [];
     try {
@@ -549,7 +575,7 @@ export function Library({
                 : "") + item.title,
             n: Math.round(((completed + p) * 100) / list.length),
             cancel:
-              what === "put" || what === "export" || what === "prepare"
+              pack || what === "put" || what === "export" || what === "prepare"
                 ? () => controller.abort()
                 : undefined,
           });
@@ -559,6 +585,10 @@ export function Library({
           signal.throwIfAborted();
           batch.push(preparedItem(item, inv.width, bytes));
           update(1);
+        }
+        if (pack) {
+          if (archived(item)) await device.setArchived(item, false);
+          else await device.put(item, signal, update, false, false);
         }
         if (what === "put")
           await device.put(item, signal, update, internal, direct);
@@ -587,6 +617,13 @@ export function Library({
           archive: direct,
           items: batch,
         });
+        return;
+      }
+      if (pack) {
+        signal.throwIfAborted();
+        await device.enablePack(pack);
+        activated = true;
+        notify(t.saved);
         return;
       }
       notify(
@@ -825,6 +862,61 @@ export function Library({
                   {catalogItems.length ? "(" + catalogItems.length + ")" : ""}
                 </button>
               </div>
+              {!internal &&
+                kind === "picture" &&
+                !archiveTab &&
+                sd.pack !== undefined &&
+                (packs.length > 0 || sd.pack > 0) && (
+                  <section className="hint mystery-pack">
+                    <strong>{t.mysteryPack}</strong>
+                    <p>{t.packHelp}</p>
+                    {sd.pack > 0 && (
+                      <p>
+                        {t.packActive} · {sd.pack === 1 ? t.painted : t.graphic}
+                      </p>
+                    )}
+                    {packs.map(({ style, items, fits }) => (
+                      <span key={style}>
+                        {!fits ? (
+                          t.packSpace
+                        ) : (
+                          <>
+                            <button onClick={() => run("pack:" + style, items)}>
+                              {t.packInstall} ·{" "}
+                              {style === "graphic" ? t.graphic : t.painted}
+                            </button>
+                            {embedded && library && items.length > 0 && (
+                              <button
+                                onClick={() =>
+                                  run(
+                                    "prepare",
+                                    catalogItems.filter((i) =>
+                                      new RegExp(
+                                        "^(joy|lum|sor|glo)[1-5]" +
+                                          (style === "graphic"
+                                            ? "-graphic"
+                                            : "") +
+                                          "$",
+                                      ).test(i.id),
+                                    ),
+                                  )
+                                }
+                              >
+                                {t.prepare} ·{" "}
+                                {style === "graphic" ? t.graphic : t.painted}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    ))}
+                    {sd.pack > 0 && (
+                      <button onClick={() => run("pack:off")}>
+                        {t.packOff}
+                      </button>
+                    )}
+                  </section>
+                )}
               {canArchive && (archiveTab || browse) && (
                 <div className="hint archive-help">
                   {browse && (

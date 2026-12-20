@@ -164,6 +164,7 @@ const status = z.object({
   free: count.optional(),
   usbFiles: count.optional(),
   archive: count.optional(),
+  pack: count.max(2).optional(),
   fwVersion: z.string().optional(),
   flashToken: count.optional(),
 });
@@ -233,6 +234,9 @@ export async function inspect(
     free: s.free,
     token: s.usbFiles === 1 ? s.card : undefined,
     archive,
+    ...(final.pack !== undefined && s.pack === final.pack
+      ? { pack: final.pack }
+      : {}),
     ids: { voice, picture, tone },
     active: {
       voice: final.voice,

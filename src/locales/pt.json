@@ -1,4 +1,11 @@
 {
+  "mysteryPack": "20 mistérios do rosário",
+  "packHelp": "Uma imagem por dezena. O pacote ativa a mudança automática do fundo a partir do cartão SD e reativa as imagens do pacote que estavam arquivadas.",
+  "packWifi": "A transferência por Wi-Fi é muito mais rápida do que por Bluetooth.",
+  "packOff": "Desativar pacote",
+  "packInstall": "Instalar e ativar",
+  "packActive": "Pacote ativo",
+  "packSpace": "Espaço insuficiente no cartão SD.",
   "archive": "Arquivo",
   "archiveAction": "Arquivar",
   "enableAsset": "Ativar",

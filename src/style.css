@@ -999,3 +999,7 @@ button:disabled {
     flex: none;
   }
 }
+
+.mystery-pack { display: block; margin-block: 1rem; }
+.mystery-pack p { margin: .35rem 0; }
+.mystery-pack button { margin: .3rem .5rem .3rem 0; max-width: 100%; }

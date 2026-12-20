@@ -1,4 +1,11 @@
 {
+  "mysteryPack": "20 mystères du rosaire",
+  "packHelp": "Une image par dizaine. Ce pack active le changement automatique du fond depuis la carte SD et réactive les images du pack archivées.",
+  "packWifi": "Le transfert est bien plus rapide en Wi-Fi qu’en Bluetooth.",
+  "packOff": "Désactiver le pack",
+  "packInstall": "Installer et activer",
+  "packActive": "Pack actif",
+  "packSpace": "Espace insuffisant sur la carte SD.",
   "archive": "Archives",
   "archiveAction": "Archiver",
   "enableAsset": "Activer",

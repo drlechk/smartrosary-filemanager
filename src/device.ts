@@ -122,6 +122,14 @@ export class Device {
   private archived(item: Pick<Item, "kind" | "id">) {
     return this.snapshot?.archive?.[item.kind].includes(item.id) ?? false;
   }
+  async enablePack(style: string) {
+    if (
+      this.snapshot?.pack === undefined ||
+      !["off", "painted", "graphic"].includes(style)
+    )
+      throw new Problem("old");
+    await this.file("pack picture " + style);
+  }
   async setArchived(item: Item, archive: boolean) {
     const s = this.snapshot!;
     if (!s.archive || s.token === undefined) throw new Problem("old");

@@ -1,4 +1,11 @@
 {
+  "mysteryPack": "20 Rosary mysteries",
+  "packHelp": "One image per decade. This pack enables automatic wallpaper changes from the SD card and reactivates archived images in the pack.",
+  "packWifi": "Wi-Fi transfers are much faster than Bluetooth.",
+  "packOff": "Turn pack off",
+  "packInstall": "Install and enable",
+  "packActive": "Pack active",
+  "packSpace": "Not enough room on the SD card.",
   "archive": "Archive",
   "archiveAction": "Move to archive",
   "enableAsset": "Enable",

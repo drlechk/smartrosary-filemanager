@@ -1,4 +1,11 @@
 {
+  "mysteryPack": "20 tajemnic różańca",
+  "packHelp": "Jeden obraz na każdą dziesiątkę. Pakiet włącza automatyczną zmianę tła z karty SD i przywraca z archiwum należące do niego obrazy.",
+  "packWifi": "Przesyłanie przez Wi-Fi jest znacznie szybsze niż przez Bluetooth.",
+  "packOff": "Wyłącz pakiet",
+  "packInstall": "Zainstaluj i włącz",
+  "packActive": "Pakiet aktywny",
+  "packSpace": "Za mało miejsca na karcie SD.",
   "archive": "Archiwum",
   "archiveAction": "Przenieś do archiwum",
   "enableAsset": "Aktywuj",
