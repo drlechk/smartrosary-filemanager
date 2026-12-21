@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 const managerPolicy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; img-src data: blob: https://raw.githubusercontent.com/drlechk/smartrosary-wallpaper/main/; media-src https://drlechk.github.io/smartrosary-audio/ https://drlechk.github.io/smartrosary-web-installer/audio/; connect-src 'self' https://raw.githubusercontent.com/drlechk/smartrosary-wallpaper/main/ https://drlechk.github.io/smartrosary-audio/ https://drlechk.github.io/smartrosary-web-installer/audio/";
-async function hotspot(page: Page) {
+async function hotspot(page: Page, backup = false) {
   const html = gunzipSync(readFileSync("dist-device/index.html.gz")).toString();
   const origin = "http://192.168.4.1";
   const actions: string[] = [];
@@ -50,6 +50,7 @@ async function hotspot(page: Page) {
       },
       status: {
         ready: 1,
+        bak: Number(backup),
         bytes: 32000000,
         version: 1,
         usbFiles: 1,
@@ -75,6 +76,11 @@ async function hotspot(page: Page) {
       "42 archive-thumb picture spare": {
         data: Buffer.alloc(46 * 56 * 2, 255).toString("base64"),
       },
+      "backup 42 list": actions.includes("backup 42 create")
+        ? {ids: ["20261221-140002","20261221-130002"], total: 2, state: "saved"}
+        : {ids: ["20261221-130002"], state: "idle"},
+      "backup 42 create": {ids: [], state: "running", progress: 67},
+      "backup 42 restore 20261221-130002": {ids: ["20261221-130002"], state: "pending"},
       "pictures 0": { ids: ["test"] },
       "voices 0": { ids: ["pl"] },
       "42 thumb picture test": {
@@ -291,3 +297,31 @@ for (const staged of [false, true])
       expect(errors).toEqual([]);
     },
   );
+
+test("SD backup progress follows the device, then refreshes the archive count", async ({page}) => {
+  const {errors} = await hotspot(page, true);
+  await page.locator("input").fill("0123");
+  await page.locator("#splashConnect").click();
+  await page.getByRole("button", {name: "SD-Sicherungen"}).click();
+  await expect(page.getByText("20261221-130002.srb")).toBeVisible();
+  await page.getByRole("button", {name: "Jetzt sichern"}).click();
+  await expect(page.locator(".backups progress")).toHaveAttribute("value", "67");
+  await expect(page.locator(".backups h3")).toHaveText("SD-Sicherungen (2)");
+  await expect(page.locator(".backups progress")).toHaveCount(0);
+  await expect(page.getByText("20261221-140002.srb")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("SD restore requires a mounted, capable card and device confirmation", async ({page}) => {
+  const {actions, errors} = await hotspot(page, true);
+  await page.locator("input").fill("0123");
+  await page.locator("#splashConnect").click();
+  await page.getByRole("button", {name: "SD-Sicherungen"}).click();
+  await expect(page.getByText("20261221-130002.srb")).toBeVisible();
+  expect(actions.filter(a => a.startsWith("backup "))).toEqual(["backup 42 list"]);
+  await page.getByRole("button", {name: "Wiederherstellen"}).click();
+  await expect(page.locator('.backups [role=status]')).toContainText('am Rosary');
+  expect(actions).toContain("backup 42 restore 20261221-130002");
+  await expect(page.getByRole("button", {name: "Wiederherstellen"})).toBeDisabled();
+  expect(errors).toEqual([]);
+});

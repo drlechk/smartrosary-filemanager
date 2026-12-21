@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { useLanguage, Problem } from "./i18n";
+import { Backups } from "./Backups";
 import { inspect, type Inventory, type Packet } from "./serial";
 
 interface Channel extends EventTarget {
@@ -127,6 +128,8 @@ export function BluetoothFiles({session}:{session:BluetoothSession}){
     <section><h2>{t.internal} ({session.internal.length})</h2>
       {session.internal.map(({name,size})=><p key={name}>{name} · {size} B <button disabled={busy} onClick={()=>pick("internal",name)}>{name===selected?t.active:t.useImage}</button></p>)}
     </section>
+    {card?.backupCard!==undefined&&<details><summary>{t.sdBackups}</summary>
+      <Backups key={card.backupCard} card={card.backupCard} wire={session}/></details>}
     {session.partial&&<p role="status">{t.incomplete}</p>}
     {card?.ready&&<section><h2>{t.card} · {card.firmware}</h2>
      {(["voice","picture","tone"] as const).map(kind=><details open key={kind}>
