@@ -1,4 +1,6 @@
 {
+  "btAllow": "Confirmez la connexion Bluetooth sur le rosaire.",
+  "btScope": "Choisissez les images et les voix et consultez les sons via Bluetooth. Pour gérer les archives, transférer ou supprimer des fichiers, utilisez le câble USB.",
   "mysteryPack": "20 mystères du rosaire",
   "packHelp": "Une image par dizaine. Ce pack active le changement automatique du fond depuis la carte SD et réactive les images du pack archivées.",
   "packWifi": "Le transfert est bien plus rapide en Wi-Fi qu’en Bluetooth.",

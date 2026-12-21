@@ -7,6 +7,7 @@ import { Unplug, Usb, Wifi } from "lucide-react";
 import scenery from "./splash.html?raw";
 import halo from "./halo.svg?raw";
 import { Wire, type Inventory } from "./serial";
+import { BluetoothFiles, BluetoothSession, radio } from "./BluetoothFiles";
 import { Device } from "./device";
 import { Library } from "./Library";
 import "./style.css";
@@ -134,6 +135,9 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
       }}
     />
   );
+  const [bt,setBT]=useState<BluetoothSession>();
+  const currentBT=useRef<BluetoothSession | undefined>(undefined);
+  const [connectingBT,waitBT]=useState(false);
   const [pending, keep] = useState<Prepared>();
   const [session, start] = useState<{
     device: Device;
@@ -153,6 +157,9 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
   }
   function disconnect(message = "") {
     generation.current++;
+    currentBT.current?.close();
+    currentBT.current=undefined;
+    waitBT(false);setBT(undefined);
     const device = current.current;
     current.current = undefined;
     start(undefined);
@@ -205,7 +212,16 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
       if (id === generation.current) disconnect(errorText(e, t));
     }
   }
-  if (!session)
+  async function connectBT(){
+    const id=++generation.current;
+    setProgress(0);setError("");waitBT(true);
+    try{
+      const link=await BluetoothSession.open(()=>{if(generation.current===id)disconnect(t.io)},n=>{if(generation.current===id)setProgress(n)});
+      if(generation.current!==id){link.close();return;}
+      currentBT.current=link;setBT(link);
+    }catch(e){if(id===generation.current)disconnect(e instanceof DOMException && e.name==="NotFoundError"?"":t.btAllow+" "+t.io)}
+  }
+  if (!session && !bt)
     return (
       <section
         role="region"
@@ -274,6 +290,8 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
                 </form>
               ) : (
                 <>
+                  {!embedded && radio()?.requestDevice && new URLSearchParams(location.search).get("transport")!=="usb" &&
+                    <button id="splashBluetooth" onClick={()=>void connectBT()}>Bluetooth</button>}
                   <button id="splashConnect" onClick={() => connect()}>
                     <Usb />
                     {t.connect}
@@ -291,7 +309,7 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
               <>
                 <progress max={100} value={progress} />
                 <div role="status">
-                  {embedded || progress > 0 ? t.reading : t.waiting} ·{" "}
+                  {embedded || progress > 0 ? t.reading : connectingBT ? t.btAllow : t.waiting} ·{" "}
                   {progress} %
                 </div>
               </>
@@ -316,7 +334,7 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
             Smart Rosary<span>File Manager</span>
           </span>
         </a>
-        {!session.device.wire && <b className="demoTag">Demo</b>}
+        {session && !session.device.wire && <b className="demoTag">Demo</b>}
         <div className="sr-tools">
           <Theme />
           {picker}
@@ -330,7 +348,8 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
           </button>
         </div>
       </header>
-      <Library {...session} disconnect={disconnect} reconnect={reconnect} />
+      {!embedded && bt && <BluetoothFiles session={bt}/>}
+      {session && <Library {...session} disconnect={disconnect} reconnect={reconnect} />}
       <Footer />
     </>
   );

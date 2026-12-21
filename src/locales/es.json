@@ -1,4 +1,6 @@
 {
+  "btAllow": "Confirma la conexión Bluetooth en el rosario.",
+  "btScope": "Con Bluetooth puedes elegir imágenes y voces y consultar los sonidos. Usa USB para gestionar el archivo, transferir o borrar ficheros.",
   "mysteryPack": "20 misterios del rosario",
   "packHelp": "Una imagen por decena. El paquete activa el cambio automático de fondo desde la tarjeta SD y recupera las imágenes del paquete que estén archivadas.",
   "packWifi": "La transferencia por Wi-Fi es mucho más rápida que por Bluetooth.",

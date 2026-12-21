@@ -1,4 +1,6 @@
 {
+  "btAllow": "Confirm the Bluetooth connection on your Rosary.",
+  "btScope": "Select pictures and voices and check alert sounds over Bluetooth. Connect via USB to manage the archive, transfer or delete files.",
   "mysteryPack": "20 Rosary mysteries",
   "packHelp": "One image per decade. This pack enables automatic wallpaper changes from the SD card and reactivates archived images in the pack.",
   "packWifi": "Wi-Fi transfers are much faster than Bluetooth.",

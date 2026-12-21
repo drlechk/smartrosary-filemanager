@@ -17,7 +17,7 @@ Auf dem Startbildschirm stehen rechts oben die Sprachwahl und der Schalter für 
 
 ## Gerät verwenden
 
-1. Die aktuelle Firmware aus dem lokalen Branch **SD-Karte** für die passende Ausrichtung aufspielen. Den seriellen Monitor und Rosary Lab vom Port trennen. Die Karte gegebenenfalls direkt am Gerät einrichten. Formatieren löscht die ganze Karte.
+1. Die aktuelle Firmware aus dem [Installer](https://drlechk.github.io/smartrosary-web-installer/) für die passende Ausrichtung aufspielen. Den seriellen Monitor und Rosary Lab vom Port trennen. Die Karte gegebenenfalls direkt am Gerät einrichten. Formatieren löscht die ganze Karte.
 2. Mit einem USB-C-Datenkabel verbinden. **Über USB verbinden** wählen und den passenden USB-JTAG/Serial- bzw. USB-Modem-Port freigeben. Bei mehreren Geräten hilft der Vergleich vor und nach dem Einstecken.
 3. Der File Manager liest beide Medienbereiche ein. Ohne Karte öffnet sich bei aktueller SD-Firmware der interne Speicher. Das Gerätebild zeigt das erkannte Display mit dem Startmotiv. Bei älterer SD-Firmware stehen nur Auflisten und Auswahl bereit.
 4. Über **Mediathek** eine Vorschau öffnen oder mit **+** mehrere Dateien auswählen und **Übertragen** drücken. Vorhandene Dateien bleiben erhalten. Bei einem Abbruch bleiben bereits bestätigte Dateien installiert. Die aktuelle Datei erneut auswählen. Während des Speicherns Strom und Karte verbunden lassen.
@@ -102,3 +102,11 @@ Es gelten die [Projektlizenz](LICENSE) und die [Hinweise zu Abhängigkeiten](pub
 ### WLAN-Begrüßung
 
 Beim Verbinden kann sich ein Begrüßungsfenster des Betriebssystems öffnen. Die [Begrüßungsseite](docs/portal.jpg) mit dem Smart-Rosary-Logo enthält einen Link und die markierbare Adresse `http://192.168.4.1/`. Sollte das Fenster den Link selbst öffnen, die Adresse in den normalen Browser kopieren. Der Link funktioniert auch ohne Begrüßungsfenster. Das Gerät erlaubt genau einen verbundenen WLAN-Client. `0/1` bedeutet frei und `1/1` belegt. Der Build erzeugt dafür zusätzlich `portal.html.gz`.
+
+### Bluetooth on the public page
+
+Choose Bluetooth and confirm on the Rosary. Web Bluetooth lists internal pictures
+and can activate them. The SD service adds active images, voice packs and a list
+of alert sounds. USB is required for archive editing, writing and deletion.
+The embedded Wi-Fi build and the USB view embedded by the Dashboard keep their
+own connection method.
