@@ -40,6 +40,8 @@ export class WifiWire {
     switch (cmd) {
       case "device.status.get":
         return this.send("device");
+      case "sd.backup":
+        return this.send("backup "+params.card+" "+params.op+(params.id?" "+params.id:""));
       case "sd.get":
         return this.send("status");
       case "sd.voices":

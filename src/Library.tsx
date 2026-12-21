@@ -1,3 +1,4 @@
+import { Backups } from "./Backups";
 import { plan, styles } from "./mysteries";
 import { embedded } from "./environment";
 import { Wire } from "./serial";
@@ -339,7 +340,7 @@ export function Library({
     }
   }
   const [kind, change] = useState<Kind>(prepared?.kind ?? "picture");
-  type View = "installed" | "archive" | "library" | "local";
+  type View = "backups" | "installed" | "archive" | "library" | "local";
   const [view, show] = useState<View>(prepared ? "local" : "installed");
   const archiveTab = view === "archive";
   const library = view === "library";
@@ -732,6 +733,12 @@ export function Library({
             </button>
           </nav>
           <nav aria-label={t.media}>
+            {!internal && sd.backupCard!==undefined && device.wire && (
+              <button aria-current={view==="backups"?"page":undefined}
+                onClick={()=>navigate("picture","backups")}>
+                <HardDrive /><span>{t.sdBackups}</span>
+              </button>
+            )}
             {categories
               .filter((k) => !internal || k !== "tone")
               .map((k) => {
@@ -739,7 +746,7 @@ export function Library({
                 return (
                   <button
                     key={k}
-                    aria-current={kind === k ? "page" : undefined}
+                    aria-current={view!=="backups" && kind === k ? "page" : undefined}
                     onClick={() =>
                       navigate(
                         k,
@@ -783,7 +790,7 @@ export function Library({
               <small>
                 {t.manage} · {internal ? t.internal : t.card}
               </small>
-              <h1>{internal && kind === "voice" ? t.partition : t[kind]}</h1>
+              <h1>{view==="backups" ? t.sdBackups : internal && kind === "voice" ? t.partition : t[kind]}</h1>
             </div>
             <button
               className="icon"
@@ -798,8 +805,8 @@ export function Library({
             </button>
           </div>
           {!device.wire && <p className="hint">{t.demoHint}</p>}
-          {!flash && <p className="hint">{t.needFlash}</p>}
-          {!writable && <p className="hint">{t.old}</p>}
+          {view!=="backups" && !flash && <p className="hint">{t.needFlash}</p>}
+          {view!=="backups" && !writable && <p className="hint">{t.old}</p>}
           {inv.warning && <p className="hint">{t[inv.warning]}</p>}
           {message && (
             <div className="notice" role="status">
@@ -813,7 +820,9 @@ export function Library({
               </button>
             </div>
           )}
-          {internal && kind === "voice" && flash ? (
+          {view==="backups" && !internal && device.wire && sd.backupCard!==undefined ? (
+            <Backups key={sd.backupCard} card={sd.backupCard} wire={device.wire}/>
+          ) : internal && kind === "voice" && flash ? (
             <AudioPanel
               demo={!device.wire}
               audio={flash.audio}
