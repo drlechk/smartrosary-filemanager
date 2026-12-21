@@ -1003,3 +1003,12 @@ button:disabled {
 .mystery-pack { display: block; margin-block: 1rem; }
 .mystery-pack p { margin: .35rem 0; }
 .mystery-pack button { margin: .3rem .5rem .3rem 0; max-width: 100%; }
+
+/* The Dashboard already provides navigation, device state and theme. */
+html.dashboardFiles, .dashboardFiles body { background: transparent; }
+.dashboardFiles body::before { display:none; }
+.dashboardFiles main { width:100%; min-height:0; padding:0; gap:1.2rem; }
+.dashboardFiles .device { padding: .85rem; }
+.dashboardFiles .device > .capacity { margin-top:0; }
+.dashboardFiles aside { top:.6rem; }
+.dashboardFiles main > section { min-width:0; }

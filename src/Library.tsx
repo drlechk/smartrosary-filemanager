@@ -263,12 +263,14 @@ function Detail({
 }
 
 export function Library({
+  dashboard,
   device,
   info,
   disconnect,
   prepared,
   reconnect,
 }: {
+  dashboard?: (task?: {title:string; n:number}) => void;
   prepared?: Prepared;
   reconnect: (batch: Prepared) => void;
   device: Device;
@@ -371,6 +373,7 @@ export function Library({
     n: number;
     cancel?: () => void;
   }>();
+  useEffect(() => { dashboard?.(busy); }, [busy, dashboard]);
   const task = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
@@ -659,14 +662,15 @@ export function Library({
   }
   return (
     <>
-      <DeviceBar
+      {!dashboard && <DeviceBar
         device={device}
         firmware={inv.firmware}
         paused={!!busy || (embedded && library)}
-      />
+      />}
       <main inert={!!busy}>
         <aside>
           <div className="device">
+            {!dashboard && <>
             <div className="online">
               <i />
               {embedded
@@ -686,6 +690,7 @@ export function Library({
                 {816 - inv.width}
               </p>
             </div>
+            </>}
             <div className="capacity">
               <HardDrive />
               {internal ? t.imageStore : t.card} · {bytes(inv.bytes, lang)}
@@ -733,7 +738,7 @@ export function Library({
           </nav>
           <nav aria-label={t.media}>
             {categories
-              .filter((k) => !internal || k !== "tone")
+              .filter((k) => !internal || (dashboard ? k === "picture" : k !== "tone"))
               .map((k) => {
                 const Icon = icons[k];
                 return (

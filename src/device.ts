@@ -12,7 +12,7 @@ export class Device {
   flash?: Flash;
   private stored = new Map<string, Uint8Array<ArrayBuffer>>();
   private snapshot?: Inventory;
-  constructor(readonly wire?: Wire | WifiWire) {}
+  constructor(readonly wire?: Pick<Wire, "json" | "file" | "close"> | WifiWire) {}
   async load(progress: Progress) {
     if (this.wire) {
       this.snapshot = await inspect(this.wire, (n) =>

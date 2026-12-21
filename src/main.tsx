@@ -354,4 +354,26 @@ function Manager({ change }: { change: (lang: Lang) => void }) {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+if (!embedded && window.parent !== window && new URLSearchParams(location.search).get("view") === "files") {
+  // The host supplies only media operations. No pairing, serial port, credentials,
+  // device polling or second view of the device in the embedded library.
+  document.documentElement.classList.add("dashboardFiles");
+  type Host = {
+    wire: Pick<Wire, "json" | "file" | "close">;
+    progress: (task?: { title: string; n: number }) => void;
+    failed: (message: string) => void;
+  };
+  Object.assign(window, {
+    async mountRosaryFiles(host: Host) {
+      const lang = initialLanguage();
+      document.documentElement.lang = lang;
+      const device = new Device(host.wire);
+      const info = await device.load(() => {});
+      root.render(<Locale.Provider value={lang}>
+        <Library device={device} info={info} disconnect={host.failed}
+          dashboard={host.progress} reconnect={() => host.failed("USB")} />
+      </Locale.Provider>);
+    },
+  });
+} else root.render(<App />);
