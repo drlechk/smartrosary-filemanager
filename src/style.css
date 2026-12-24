@@ -1005,10 +1005,83 @@ button:disabled {
 .mystery-pack button { margin: .3rem .5rem .3rem 0; max-width: 100%; }
 
 /* The Dashboard already provides navigation, device state and theme. */
-html.dashboardFiles, .dashboardFiles body { background: transparent; }
+html.dashboardFiles, .dashboardFiles body, .dashboardFiles #root {
+  height:100%;
+  margin:0;
+  background:transparent;
+}
+html[data-site].dashboardFiles {background:var(--sr-page)}
 .dashboardFiles body::before { display:none; }
-.dashboardFiles main { width:100%; min-height:0; padding:0; gap:1.2rem; }
-.dashboardFiles .device { padding: .85rem; }
-.dashboardFiles .device > .capacity { margin-top:0; }
-.dashboardFiles aside { top:.6rem; }
-.dashboardFiles main > section { min-width:0; }
+.dashboardFiles main {
+  display:grid;
+  width:100%;
+  height:100%;
+  min-height:0;
+  grid-template-columns:clamp(210px,23%,260px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  align-items:stretch;
+  padding:0;
+  gap:clamp(12px,2vw,24px);
+}
+.dashboardFiles aside, .dashboardFiles .content {
+  position:static;
+  min-width:0;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:clamp(12px,1.6vw,20px);
+  border:1px solid var(--sr-line);
+  border-radius:18px;
+  background:var(--sr-card);
+}
+.dashboardFiles aside {align-content:start;gap:14px;padding:12px}
+.dashboardFiles .device {background:none;border:0;box-shadow:none;padding:4px}
+.dashboardFiles .capacity {border:0;margin:0;padding:0}
+.dashboardFiles .compactStorage {display:none}
+.dashboardFiles nav {grid-template-columns:1fr;margin:0;gap:4px;border:0;padding:0}
+.dashboardFiles nav button {padding:9px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.dashboardFiles nav + nav {padding-top:12px;border-top:1px solid var(--sr-line)}
+.dashboardFiles .meta {display:none}
+.dashboardFiles .content {padding-top:0;scroll-padding-top:72px}
+.dashboardFiles .content > .row {
+  position:sticky;
+  top:0;
+  z-index:2;
+  background:var(--sr-card);
+  margin:0;
+  padding-block:12px;
+}
+.dashboardFiles .row small {display:none}
+.dashboardFiles .row h1 {font-size:clamp(22px,2.4vw,30px);margin:0}
+.dashboardFiles .filters {margin-top:10px}
+.dashboardFiles .mystery-pack {padding:8px 0;border:none}
+.dashboardFiles .mystery-pack summary {cursor:pointer;color:var(--sr-blue);font-weight:700}
+.dashboardFiles .tabs + .mystery-pack {margin:4px 0 0}
+.dashboardFiles .subline {margin:4px 0}
+.dashboardFiles .picture .tile {display:flex;flex-direction:column;align-items:stretch;gap:0}
+.dashboardFiles .content:focus-visible {outline-offset:-3px}
+@media(min-height:520px) and (min-width:880px) {
+  .dashboardFiles .content {scroll-padding-top:134px}
+  .dashboardFiles .filters {
+    position:sticky;top:68px;z-index:2;
+    padding-bottom:8px;background:var(--sr-card);
+  }
+}
+.dashboardFiles .hint {margin:0 0 12px}
+.dashboardFiles .tabs + .hint {margin-top:12px}
+.dashboardFiles .grid {padding:4px 2px 12px}
+@media (max-height:540px) {
+  .dashboardFiles aside {gap:6px;padding:8px}
+  .dashboardFiles .device {display:none}
+  .dashboardFiles nav + nav {padding-top:6px}
+}
+@media (max-width:720px), (max-height:380px) {
+  .dashboardFiles main {grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr);gap:8px}
+  .dashboardFiles aside {padding:0;background:transparent;border:none}
+  .dashboardFiles aside :is(nav,.device) {display:none}
+  .dashboardFiles .compactStorage {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dashboardFiles .compactStorage select {width:100%;min-width:0;padding:8px;font-size:13px;font-weight:700}
+  .dashboardFiles .row h1 {font-size:20px}
+  .dashboardFiles .content > .row {padding-block:6px}
+}

@@ -363,6 +363,7 @@ if (!embedded && window.parent !== window && new URLSearchParams(location.search
     wire: Pick<Wire, "json" | "file" | "close">;
     progress: (task?: { title: string; n: number }) => void;
     failed: (message: string) => void;
+    openAudio?: (voice: boolean) => void;
   };
   Object.assign(window, {
     async mountRosaryFiles(host: Host) {
@@ -372,7 +373,7 @@ if (!embedded && window.parent !== window && new URLSearchParams(location.search
       const info = await device.load(() => {});
       root.render(<Locale.Provider value={lang}>
         <Library device={device} info={info} disconnect={host.failed}
-          dashboard={host.progress} reconnect={() => host.failed("USB")} />
+          dashboard={host.progress} openAudio={host.openAudio} reconnect={() => host.failed("USB")} />
       </Locale.Provider>);
     },
   });

@@ -265,12 +265,14 @@ function Detail({
 
 export function Library({
   dashboard,
+  openAudio,
   device,
   info,
   disconnect,
   prepared,
   reconnect,
 }: {
+  openAudio?: (voice: boolean) => void;
   dashboard?: (task?: {title:string; n:number}) => void;
   prepared?: Prepared;
   reconnect: (batch: Prepared) => void;
@@ -279,6 +281,7 @@ export function Library({
   disconnect: (msg: string) => void;
 }) {
   const { lang, t } = useLanguage();
+  const content = useRef<HTMLElement>(null);
   const [sd, setInv] = useState(info);
   const [internal, switchStorage] = useState(prepared?.internal ?? !info.ready);
   const flash = device.flash;
@@ -493,9 +496,27 @@ export function Library({
         norm(term.trim()),
       ),
   );
+  const PackPanel = dashboard ? "details" : "section";
+  const backupsAvailable = !internal && sd.backupCard !== undefined && !!device.wire;
+  const mediaKinds = categories.filter(k =>
+    !internal || (dashboard ? k === "picture" || !!openAudio : k !== "tone")
+  );
+  function chooseStorage(next: boolean) {
+    if (internal !== next && embedded) setLocal(empty);
+    switchStorage(next);
+    navigate("picture");
+  }
+  function chooseMedia(value: string) {
+    if (value === "backups" && backupsAvailable) return navigate("picture", "backups");
+    const k = mediaKinds.find(kind => kind === value);
+    if (!k) return;
+    if (internal && openAudio && k !== "picture") return openAudio(k === "voice");
+    navigate(k, embedded && library && !internal ? "library" : "installed");
+  }
   function navigate(k: Kind, next: View = "installed") {
     if (embedded && (view !== next || k !== kind))
       setLoading(next === "library");
+    if (dashboard && content.current) content.current.scrollTop = 0;
     setArchiveUpload(false);
     change(k);
     show(next);
@@ -710,65 +731,50 @@ export function Library({
               </div>
             )}
           </div>
+          {dashboard && (
+            <div className="compactStorage">
+              <select aria-label={t.storage} value={internal ? "flash" : "sd"}
+                onChange={e => chooseStorage(e.target.value === "flash")}>
+                <option value="sd" disabled={!sd.ready}>{t.card}{!sd.ready ? " · " + t.notReady : ""}</option>
+                <option value="flash" disabled={!flash}>{t.internal}</option>
+              </select>
+              <select aria-label={t.media} value={view === "backups" ? view : kind}
+                onChange={e => chooseMedia(e.target.value)}>
+                {backupsAvailable && <option value="backups">{t.sdBackups}</option>}
+                {mediaKinds.map(k => <option key={k} value={k}>{t[k]}</option>)}
+              </select>
+            </div>
+          )}
           <nav aria-label={t.storage}>
-            <button
-              disabled={!sd.ready}
-              aria-current={!internal ? "page" : undefined}
-              onClick={() => {
-                if (internal && embedded) setLocal(empty);
-                switchStorage(false);
-                navigate("picture");
-              }}
-            >
-              <HardDrive />
-              {t.card}
-              {!sd.ready ? " · " + t.notReady : ""}
+            <button disabled={!sd.ready} aria-current={!internal ? "page" : undefined}
+              onClick={() => chooseStorage(false)}>
+              <HardDrive />{t.card}{!sd.ready ? " · " + t.notReady : ""}
             </button>
-            <button
-              disabled={!flash}
-              aria-current={internal ? "page" : undefined}
-              onClick={() => {
-                if (!internal && embedded) setLocal(empty);
-                switchStorage(true);
-                navigate("picture");
-              }}
-            >
-              <HardDrive />
-              {t.internal}
+            <button disabled={!flash} aria-current={internal ? "page" : undefined}
+              onClick={() => chooseStorage(true)}>
+              <HardDrive />{t.internal}
             </button>
           </nav>
           <nav aria-label={t.media}>
-            {!internal && sd.backupCard!==undefined && device.wire && (
-              <button aria-current={view==="backups"?"page":undefined}
-                onClick={()=>navigate("picture","backups")}>
+            {backupsAvailable && (
+              <button aria-current={view === "backups" ? "page" : undefined}
+                onClick={() => chooseMedia("backups")}>
                 <HardDrive /><span>{t.sdBackups}</span>
               </button>
             )}
-            {categories
-              .filter((k) => !internal || (dashboard ? k === "picture" : k !== "tone"))
-              .map((k) => {
-                const Icon = icons[k];
-                return (
-                  <button
-                    key={k}
-                    aria-current={view!=="backups" && kind === k ? "page" : undefined}
-                    onClick={() =>
-                      navigate(
-                        k,
-                        embedded && library && !internal
-                          ? "library"
-                          : "installed",
-                      )
-                    }
-                  >
-                    <Icon />
-                    <span>
-                      {internal && k === "voice" ? t.partition : t[k]}
-                    </span>
-                    <b>{inv.ids[k].length}</b>
-                  </button>
-                );
-              })}
+            {mediaKinds.map(k => {
+              const Icon = icons[k];
+              const dialog = internal && !!openAudio && k !== "picture";
+              return (
+                <button key={k} aria-haspopup={dialog ? "dialog" : undefined}
+                  aria-current={view !== "backups" && kind === k ? "page" : undefined}
+                  onClick={() => chooseMedia(k)}>
+                  <Icon />
+                  <span>{internal && !dashboard && k === "voice" ? t.partition : t[k]}</span>
+                  {!dialog && <b>{inv.ids[k].length}</b>}
+                </button>
+              );
+            })}
           </nav>
           <div className="meta">
             {internal ? (
@@ -789,7 +795,7 @@ export function Library({
             )}
           </div>
         </aside>
-        <section className="content">
+        <section className="content" ref={content} tabIndex={dashboard ? 0 : undefined}>
           <div className="row">
             <div>
               <small>
@@ -838,7 +844,7 @@ export function Library({
             />
           ) : (
             <>
-              {kind === "picture" && sd.active.picture && (
+              {kind === "picture" && sd.active.picture && (!dashboard || internal || browse || archiveTab) && (
                 <p className="hint">
                   {t.activePicture} · {sd.active.picture}{" "}
                   {internal ? "· " + t.back : ""}
@@ -881,8 +887,8 @@ export function Library({
                 !archiveTab &&
                 sd.pack !== undefined &&
                 (packs.length > 0 || sd.pack > 0) && (
-                  <section className="hint mystery-pack">
-                    <strong>{t.mysteryPack}</strong>
+                  <PackPanel className="hint mystery-pack">
+                    {dashboard ? <summary>{t.mysteryPack}</summary> : <strong>{t.mysteryPack}</strong>}
                     <p>{t.packHelp}</p>
                     {sd.pack > 0 && (
                       <p>
@@ -929,7 +935,7 @@ export function Library({
                         {t.packOff}
                       </button>
                     )}
-                  </section>
+                  </PackPanel>
                 )}
               {canArchive && (archiveTab || browse) && (
                 <div className="hint archive-help">
