@@ -25,6 +25,18 @@ it("keeps installed pictures and restores archived ones without allocating bytes
     false,
   );
 });
+it("adds four openings only on capable cards and budgets for missing files", () => {
+  const full = [...items, ...["joy0","lum0","sor0","glo0"].map(id => ({kind:"picture",id}) as Item)];
+  const sd = {...card, packIntro:true, free:22 * 329736};
+  expect(plan(sd, items, "painted")).toBeUndefined();
+  expect(plan(card, full, "painted")?.items).toHaveLength(19);
+  const batch = plan(sd, full, "painted")!;
+  expect(batch.items).toHaveLength(23);
+  expect(batch.items[0].id).toBe("joy0");
+  expect(batch.fits).toBe(true);
+  expect(plan({...sd,free:sd.free-1}, full, "painted")?.fits).toBe(false);
+  expect(plan(sd, full.map(i=>({...i,id:i.id+"-graphic"})), "graphic")?.items).toHaveLength(24);
+});
 it("only offers a complete pack on supported writable SD cards", () => {
   for (const bad of [
     { pack: undefined },
