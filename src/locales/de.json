@@ -12,6 +12,7 @@
   "btAllow": "Bestätige die Bluetooth-Verbindung am Rosary.",
   "btScope": "Über Bluetooth kannst du Bilder und Stimmen auswählen und die Hinweistöne prüfen. Zum Verwalten des Archivs, Übertragen und Löschen verbinde dich per USB.",
   "mysteryPack": "20 Rosenkranzgeheimnisse",
+  "packIntroHelp": "24 Bilder auf der SD-Karte. Jede Gruppe beginnt mit ihrem Startbild. Ab dem ersten Gesätz wechselt das Bild automatisch. Archivierte Paketbilder werden wieder aktiviert.",
   "packHelp": "Ein Bild für jedes Gesätz. Das Paket aktiviert den automatischen Bildwechsel von der SD-Karte. Archivierte Motive werden wieder aktiviert.",
   "packWifi": "Über WLAN geht die Übertragung deutlich schneller als über Bluetooth.",
   "packOff": "Paket ausschalten",

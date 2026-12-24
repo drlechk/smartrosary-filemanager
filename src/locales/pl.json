@@ -12,6 +12,7 @@
   "btAllow": "Zatwierdź połączenie Bluetooth na różańcu.",
   "btScope": "Przez Bluetooth wybierzesz obrazy i głosy oraz sprawdzisz dźwięki. Do zarządzania archiwum, przesyłania i usuwania plików użyj USB.",
   "mysteryPack": "20 tajemnic różańca",
+  "packIntroHelp": "24 obrazy na karcie SD. Każda część zaczyna się własnym obrazem. Tło zmienia się automatycznie przy każdej dziesiątce. Obrazy z pakietu wracają z archiwum.",
   "packHelp": "Jeden obraz na każdą dziesiątkę. Pakiet włącza automatyczną zmianę tła z karty SD i przywraca z archiwum należące do niego obrazy.",
   "packWifi": "Przesyłanie przez Wi-Fi jest znacznie szybsze niż przez Bluetooth.",
   "packOff": "Wyłącz pakiet",

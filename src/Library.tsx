@@ -889,7 +889,7 @@ export function Library({
                 (packs.length > 0 || sd.pack > 0) && (
                   <PackPanel className="hint mystery-pack">
                     {dashboard ? <summary>{t.mysteryPack}</summary> : <strong>{t.mysteryPack}</strong>}
-                    <p>{t.packHelp}</p>
+                    <p>{sd.packIntro ? t.packIntroHelp : t.packHelp}</p>
                     {sd.pack > 0 && (
                       <p>
                         {t.packActive} · {sd.pack === 1 ? t.painted : t.graphic}
@@ -912,7 +912,7 @@ export function Library({
                                     "prepare",
                                     catalogItems.filter((i) =>
                                       new RegExp(
-                                        "^(joy|lum|sor|glo)[1-5]" +
+                                        "^(joy|lum|sor|glo)" + (sd.packIntro ? "[0-5]" : "[1-5]") +
                                           (style === "graphic"
                                             ? "-graphic"
                                             : "") +

@@ -12,6 +12,7 @@
   "btAllow": "Confirm the Bluetooth connection on your Rosary.",
   "btScope": "Select pictures and voices and check alert sounds over Bluetooth. Connect via USB to manage the archive, transfer or delete files.",
   "mysteryPack": "20 Rosary mysteries",
+  "packIntroHelp": "24 pictures on the SD card. Each group starts with its opening picture. The wallpaper changes automatically at each decade. Archived pictures in the pack are reactivated.",
   "packHelp": "One image per decade. This pack enables automatic wallpaper changes from the SD card and reactivates archived images in the pack.",
   "packWifi": "Wi-Fi transfers are much faster than Bluetooth.",
   "packOff": "Turn pack off",

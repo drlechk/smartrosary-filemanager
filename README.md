@@ -26,6 +26,10 @@ Auf dem Startbildschirm stehen rechts oben die Sprachwahl und der Schalter für 
 
 Die linke Vorschau zeigt die vom Gerät gemeldete Firmware-Version unter dem Schriftzug auf dem Display. Zum leichteren Lesen mit der Maus über das Gerät fahren. Ohne Versionsangabe bleibt die Zeile leer.
 
+## Rosenkranzbilder
+
+Auf Geräten mit Startbildern enthält jeder Stil 24 Bilder. Das Gruppenbild erscheint bei den ersten Perlen. Ab dem ersten Gesätz wechselt das Bild mit jedem Gesätz. Wer schon 20 Bilder hat, kann den Stil erneut installieren. Nur fehlende Dateien werden übertragen. Bei älterer Firmware bleibt es bei 20 Bildern.
+
 ## SD-Karte als Archiv
 
 Neue Hintergründe, Sprachpakete und Hinweistöne stehen auf dem Rosary nach der Übertragung zur Verfügung. Mit **Direkt ins Archiv übertragen** bleiben sie zunächst nur auf der Karte. Die Einstellung gilt auch für Mehrfachauswahlen. Beim Wechsel der Kategorie oder Ansicht ist wieder die normale Übertragung voreingestellt.

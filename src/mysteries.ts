@@ -15,7 +15,7 @@ export function plan(sd: Inventory, catalog: Item[], style: string) {
   const items: Item[] = [];
   let uploads = 0;
   for (const prefix of ["joy", "lum", "sor", "glo"]) {
-    for (let n = 1; n <= 5; n++) {
+    for (let n = sd.packIntro ? 0 : 1; n <= 5; n++) {
       const id = prefix + n + (style === "graphic" ? "-graphic" : "");
       if (sd.ids.picture.includes(id)) continue;
       const item = catalog.find((i) => i.kind === "picture" && i.id === id);
