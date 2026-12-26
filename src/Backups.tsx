@@ -14,8 +14,16 @@ export function parseBackupReply(reply:Packet) {
   return {state,progress,total,ids:ids as string[]};
 }
 
-export function Backups({card,wire}:{
+// Older firmware returns only the twelve most recent names.
+export function backupBadge(data:ReturnType<typeof parseBackupReply>) {
+  if(data.state==="running")return "…";
+  if(data.state==="failed")return "—";
+  return String(data.total ?? (data.ids.length===12 ? "12+" : data.ids.length));
+}
+
+export function Backups({card,wire,onCount}:{
   card:number;
+  onCount?:(value:string)=>void;
   wire:{json(cmd:string,args?:Packet):Promise<Packet>};
 }) {
   const {t}=useLanguage();
@@ -35,16 +43,22 @@ export function Backups({card,wire}:{
       if(data.state!=="running"){
         setItems(data.ids);
         setCount(data.total);
+        onCount?.(backupBadge(data));
       }
       setState(data.state);
       if(["pending","confirm","running"].includes(data.state))reload(n=>n+1);
-    } catch { if(!signal?.aborted)setState("failed"); }
+    } catch {
+      if(!signal?.aborted){
+        setState("failed");
+        onCount?.("—");
+      }
+    }
   }
   useEffect(()=>{
     const controller=new AbortController();
     const timer=setTimeout(()=>void send("list",undefined,controller.signal),pending?600:0);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[wire,card,revision]);
+  },[wire,card,revision,onCount]);
   return <section className="backups">
     <p>{t.sdScope}</p>
     <div className="row">

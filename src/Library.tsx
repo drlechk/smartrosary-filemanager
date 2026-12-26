@@ -1,4 +1,4 @@
-import { Backups } from "./Backups";
+import { Backups, backupBadge, parseBackupReply } from "./Backups";
 import { plan, styles } from "./mysteries";
 import { embedded } from "./environment";
 import { Wire } from "./serial";
@@ -10,7 +10,7 @@ import {
 } from "../embedded/files";
 import { Preview } from "../embedded/Preview";
 import { useLanguage, fileCount, errorText, Problem, type Lang } from "./i18n";
-import { useMemo, useEffect, useRef, useState } from "react";
+import { useMemo, useEffect, useRef, useState, useCallback } from "react";
 import {
   AudioLines,
   BellRing,
@@ -498,6 +498,23 @@ export function Library({
   );
   const PackPanel = dashboard ? "details" : "section";
   const backupsAvailable = !internal && sd.backupCard !== undefined && !!device.wire;
+  // The Dashboard needs the count before the backups panel is opened.
+  // Never send this extra read on the standalone USB or embedded Wi-Fi paths.
+  const [backupSummary, setBackupSummary] = useState<{inventory: Inventory; value: string}>();
+  const backupCount = backupSummary?.inventory === sd ? backupSummary.value : undefined;
+  const reportCount = useCallback((value:string) => setBackupSummary({inventory:sd,value}), [sd]);
+  const showingBackups = view === "backups";
+  useEffect(() => {
+    const card = sd.backupCard;
+    if (!dashboard || internal || !device.wire || card === undefined ||
+        showingBackups || backupCount !== undefined) return;
+    let active = true;
+    device.wire.json("sd.backup", {op:"list",card:String(card)})
+      .then(parseBackupReply)
+      .then(data => { if (active) reportCount(backupBadge(data)); })
+      .catch(() => { if (active) reportCount("—"); });
+    return () => { active = false; };
+  }, [dashboard, internal, device.wire, sd, showingBackups, backupCount, reportCount]);
   const mediaKinds = categories.filter(k =>
     !internal || (dashboard ? k === "picture" || !!openAudio : k !== "tone")
   );
@@ -513,6 +530,13 @@ export function Library({
     if (internal && openAudio && k !== "picture") return openAudio(k === "voice");
     navigate(k, embedded && library && !internal ? "library" : "installed");
   }
+  const backupButton = backupsAvailable && (
+    <button aria-current={showingBackups ? "page" : undefined}
+      onClick={() => chooseMedia("backups")}>
+      <HardDrive /><span>{t.sdBackups}</span>
+      {dashboard && <b>{backupCount ?? "…"}</b>}
+    </button>
+  );
   function navigate(k: Kind, next: View = "installed") {
     if (embedded && (view !== next || k !== kind))
       setLoading(next === "library");
@@ -740,8 +764,8 @@ export function Library({
               </select>
               <select aria-label={t.media} value={view === "backups" ? view : kind}
                 onChange={e => chooseMedia(e.target.value)}>
-                {backupsAvailable && <option value="backups">{t.sdBackups}</option>}
                 {mediaKinds.map(k => <option key={k} value={k}>{t[k]}</option>)}
+                {backupsAvailable && <option value="backups">{t.sdBackups} ({backupCount ?? "…"})</option>}
               </select>
             </div>
           )}
@@ -756,12 +780,7 @@ export function Library({
             </button>
           </nav>
           <nav aria-label={t.media}>
-            {backupsAvailable && (
-              <button aria-current={view === "backups" ? "page" : undefined}
-                onClick={() => chooseMedia("backups")}>
-                <HardDrive /><span>{t.sdBackups}</span>
-              </button>
-            )}
+            {!dashboard && backupButton}
             {mediaKinds.map(k => {
               const Icon = icons[k];
               const dialog = internal && !!openAudio && k !== "picture";
@@ -775,6 +794,7 @@ export function Library({
                 </button>
               );
             })}
+            {dashboard && backupButton}
           </nav>
           <div className="meta">
             {internal ? (
@@ -832,7 +852,8 @@ export function Library({
             </div>
           )}
           {view==="backups" && !internal && device.wire && sd.backupCard!==undefined ? (
-            <Backups key={sd.backupCard} card={sd.backupCard} wire={device.wire}/>
+            <Backups key={sd.backupCard} card={sd.backupCard} wire={device.wire}
+              onCount={dashboard ? reportCount : undefined}/>
           ) : internal && kind === "voice" && flash ? (
             <AudioPanel
               demo={!device.wire}

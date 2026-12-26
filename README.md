@@ -107,6 +107,18 @@ Es gelten die [Projektlizenz](LICENSE) und die [Hinweise zu Abhängigkeiten](pub
 
 Beim Verbinden kann sich ein Begrüßungsfenster des Betriebssystems öffnen. Die [Begrüßungsseite](docs/portal.jpg) mit dem Smart-Rosary-Logo enthält einen Link und die markierbare Adresse `http://192.168.4.1/`. Sollte das Fenster den Link selbst öffnen, die Adresse in den normalen Browser kopieren. Der Link funktioniert auch ohne Begrüßungsfenster. Das Gerät erlaubt genau einen verbundenen WLAN-Client. `0/1` bedeutet frei und `1/1` belegt. Der Build erzeugt dafür zusätzlich `portal.html.gz`.
 
+### Dateibrowser im Dashboard
+
+Im Dashboard (`?view=files`) stehen die Speicherorte und Medienarten linksbündig.
+Bei betriebsbereiter Karte und unterstützter Sicherungsfunktion folgt **SD-Sicherungen**
+unter **Hinweistöne**. Die Zahl kommt aus der Liste der Sicherungen. Bei älterer
+Firmware ohne Gesamtzahl bedeutet **12+** mindestens zwölf Sicherungen. **—**
+steht für eine fehlgeschlagene Abfrage. Öffne den Eintrag, um die Liste neu zu laden.
+
+Unter dem Dateibrowser kannst du **SD-Karte · Medien auswählen und ZIP erstellen**
+aufklappen, um eine Stimme und ein Hintergrundbild von der Karte auszuwählen oder
+Medien für die Übertragung per Kartenleser herunterzuladen.
+
 ### Bluetooth on the public page
 
 Choose Bluetooth and confirm on the Rosary. Web Bluetooth lists internal pictures

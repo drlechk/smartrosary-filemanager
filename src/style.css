@@ -1040,7 +1040,15 @@ html[data-site].dashboardFiles {background:var(--sr-page)}
 .dashboardFiles .capacity {border:0;margin:0;padding:0}
 .dashboardFiles .compactStorage {display:none}
 .dashboardFiles nav {grid-template-columns:1fr;margin:0;gap:4px;border:0;padding:0}
-.dashboardFiles nav button {padding:9px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.dashboardFiles nav button {
+  justify-content:flex-start;
+  text-align:start;
+  padding:9px;
+  min-width:0;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.dashboardFiles nav button b {margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 .dashboardFiles nav + nav {padding-top:12px;border-top:1px solid var(--sr-line)}
 .dashboardFiles .meta {display:none}
 .dashboardFiles .content {padding-top:0;scroll-padding-top:72px}
